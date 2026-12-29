@@ -60,6 +60,17 @@ const knownDivisionIdentity: number = 55
 const knownDivisionByZero: number = 56
 const knownDivisorZero: number = 57
 const knownDivisorStep: number = 58
+const knownByteArray: number = 59
+const knownArray: number = 60
+const knownArrayMake: number = 61
+const knownByte: number = 62
+const knownByteOfNat: number = 63
+const flagReflexive: number = 1
+const flagImpredicative: number = 2
+const flagSingleton: number = 4
+const flagProjections: number = 8
+const flagEta: number = 16
+const flagLarge: number = 32
 const abbreviationHeight: number = 4294967298
 const touchedLimit: number = 8000000
 const maximumPower: number = 16777216
@@ -68,7 +79,7 @@ const failureMask: number = 1048575
 
 declare -gi currentDeclaration=0 currentStage=0 cacheCount=0 touchedTotal=0 propositionSort=0 failureEpoch=0 leftTerm=0 rightTerm=0
 declare -ga knownName nameKnown constantCompared constantJob constantKind constantStage constantType constantLevels constantValue constantHeight
-declare -ga inductiveReflexive inductiveNested inductiveIndices inductiveParameters inductiveConstructorStart inductiveConstructorCount inductiveRecursive constructorList
+declare -ga inductiveFlags inductiveNested inductiveIndices inductiveParameters inductiveConstructorStart inductiveConstructorCount inductiveRecursive constructorList
 declare -ga constructorInductive constructorIndex constructorParameters constructorFields
 declare -ga recursorParameters recursorIndices recursorMotives recursorMinors recursorSingleton recursorRuleStart recursorRuleCount recursorFamily
 declare -ga ruleConstructor ruleFields ruleValue
@@ -258,6 +269,72 @@ function string_constructor(literal: number): boolean {
   return 0
 }
 
+function byte_list(start: number, length: number): boolean {
+  local maker: number = 0
+  local cell: number = 0
+  local list: number = 0
+  local byte: number = 0
+  local levels: number = 0
+  known_constant "$knownByte"
+  (( byte = result ))
+  if (( length > 0 )); then
+    known_constant "$knownByteOfNat"
+    (( maker = result ))
+  fi
+  make_pair "$zeroLevel" 0
+  (( levels = result ))
+  known_member "$knownListNil" "$levels"
+  make_node "$tagApply" "$result" "$byte"
+  (( list = result ))
+  known_member "$knownListCons" "$levels"
+  make_node "$tagApply" "$result" "$byte"
+  (( cell = result ))
+  while (( length > 0 )); do
+    (( length -= 1 ))
+    small_natural "$((textBytes[start + length]))"
+    make_node "$tagNatural" "$result" 0
+    make_node "$tagApply" "$maker" "$result"
+    make_node "$tagApply" "$cell" "$result"
+    make_node "$tagApply" "$result" "$list"
+    (( list = result ))
+  done
+  known_member "$knownArrayMake" "$levels"
+  make_node "$tagApply" "$result" "$byte"
+  make_node "$tagApply" "$result" "$list"
+  return 0
+}
+
+function known_member(known: number, levels: number): boolean {
+  known_constant "$known"
+  make_node "$tagConstant" "$((nodeLeft[result]))" "$levels"
+  return 0
+}
+
+function bytes_data(literal: number): boolean {
+  byte_list "$((textStart[nodeLeft[literal]]))" "$((textLength[nodeLeft[literal]]))"
+  return 0
+}
+
+function bytes_type(literal: number): boolean {
+  local data: number = 0
+  local expected: number = 0
+  (( currentDeclaration > 0 )) || reject "byte array literal outside a declaration"
+  bytes_data "$literal"
+  (( data = result ))
+  known_constant "$knownByteArray"
+  (( expected = result ))
+  local family: number = "$((nodeLeft[expected]))"
+  (( constantKind[family] == constantInductive )) || reject "byte array literal requires ByteArray"
+  (( inductiveConstructorCount[family] == 1 && inductiveParameters[family] == 0 )) || reject "byte array literal requires ByteArray"
+  local constructor: number = "$((constructorList[inductiveConstructorStart[family]]))"
+  (( constructorFields[constructor] == 1 )) || reject "byte array literal requires ByteArray"
+  make_node "$tagConstant" "$constructor" 0
+  make_node "$tagApply" "$result" "$data"
+  infer "$result" 1
+  (( result == expected )) || reject "wrong byte array literal type"
+  return 0
+}
+
 function string_witness(character: number): boolean {
   make_pair "$zeroLevel" 0
   make_node "$tagConstant" "$((knownName[knownListNil]))" "$result"
@@ -265,6 +342,22 @@ function string_witness(character: number): boolean {
   local list: number = "$result"
   known_constant "$knownStringOfList"
   make_node "$tagApply" "$result" "$list"
+  return 0
+}
+
+function check_text_bytes(literal: number, model: number): boolean {
+  local field: number = 0
+  local bytes: number = 0
+  make_projection "$((knownName[knownString]))" 0 "$model"
+  (( field = result ))
+  make_node "$tagBytes" "$((nodeLeft[literal]))" 0
+  (( bytes = result ))
+  infer "$bytes" 1
+  (( bytes = result ))
+  infer "$field" 1
+  (( result == bytes )) || reject "text literal has no bytes"
+  make_node "$tagBytes" "$((nodeLeft[literal]))" 0
+  equal "$field" "$result" || reject "text literal has other bytes"
   return 0
 }
 
@@ -299,8 +392,13 @@ function string_type(term: number): boolean {
     (( result == levels )) || reject "wrong Char.ofNat type"
     string_constructor "$term"
   fi
-  infer "$result" 1
+  (( levels = result ))
+  infer "$levels" 1
   (( result == expected )) || reject "wrong string literal type"
+  if (( flagged == 1 )); then
+    check_text_bytes "$term" "$levels"
+  fi
+  (( result = expected ))
   return 0
 }
 
@@ -433,7 +531,17 @@ function family_of_recursor(name: number): boolean {
   return 0
 }
 
+function has_flag(family: number, flag: number): boolean {
+  (( (inductiveFlags[family] & flag) != 0 )) && return 0
+  return 1
+}
+
 function structure_like(family: number): boolean {
+  if (( flagged == 1 )); then
+    (( constantKind[family] == constantInductive )) || return 1
+    has_flag "$family" "$flagEta" && return 0
+    return 1
+  fi
   (( constantKind[family] == constantInductive && inductiveConstructorCount[family] == 1 && inductiveIndices[family] == 0 && inductiveRecursive[family] == 0 )) && return 0
   return 1
 }
@@ -493,9 +601,11 @@ function structure_major(name: number, major: number): boolean {
   (( type = result ))
   head_of "$type"
   (( (nodeTag[result] & 15) == tagConstant && nodeLeft[result] == family )) || return 1
-  infer "$type" 0
-  reduce_full "$result"
-  (( result != propositionSort )) || return 1
+  if (( flagged == 0 )); then
+    infer "$type" 0
+    reduce_full "$result"
+    (( result != propositionSort )) || return 1
+  fi
   (( constructor = constructorList[inductiveConstructorStart[family]] ))
   apply_type_parameters "$constructor" "$type" "$((inductiveParameters[family]))"
   (( term = result ))
@@ -530,6 +640,15 @@ function reduce_quotient(name: number, base: number): boolean {
   return 0
 }
 
+function proof_major(name: number, major: number): boolean {
+  (( flagged == 1 )) || return 1
+  family_of_recursor "$name"
+  structure_like "$result" || return 1
+  infer "$major" 0
+  is_proposition "$result" && return 0
+  return 1
+}
+
 function reduce_recursor(head: number, base: number): boolean {
   local name: number = "$((nodeLeft[head]))"
   local kind: number = "$((constantKind[name]))"
@@ -541,18 +660,21 @@ function reduce_recursor(head: number, base: number): boolean {
   local keep: number = "$((recursorParameters[name] + recursorMotives[name] + recursorMinors[name]))"
   local position: number = "$((keep + recursorIndices[name]))"
   (( stackTop - base > position )) || return 1
+  (( recursorRuleCount[name] > 0 )) || return 1
   local major: number = "$((stack[stackTop - 1 - position]))"
   if (( recursorSingleton[name] == 1 )); then
     if singleton_major "$name" "$major"; then
       (( major = result ))
     fi
   fi
-  reduce_full "$major"
-  (( major = result ))
+  if ! proof_major "$name" "$major"; then
+    reduce_full "$major"
+    (( major = result ))
+  fi
   if (( (nodeTag[major] & 15) == tagNatural )); then
     natural_constructor "$major"
     (( major = result ))
-  elif (( (nodeTag[major] & 15) == tagString )); then
+  elif (( flagged == 0 && (nodeTag[major] & 15) == tagString )); then
     string_constructor "$major"
     reduce_full "$result"
     (( major = result ))
@@ -597,7 +719,23 @@ function reduce_projection(head: number, cheap: number): boolean {
   return 1
 }
 
+function select_literal(record: number, pair: number): boolean {
+  (( pairSecond[pair] == 0 )) || return 1
+  if (( (nodeTag[record] & 15) == tagString )); then
+    (( pairFirst[pair] == knownName[knownString] )) || return 1
+    make_node "$tagBytes" "$((nodeLeft[record]))" 0
+    return 0
+  fi
+  (( pairFirst[pair] == knownName[knownByteArray] )) || return 1
+  bytes_data "$record"
+  return 0
+}
+
 function select_field(record: number, pair: number): boolean {
+  if (( flagged == 1 && ((nodeTag[record] & 15) == tagString || (nodeTag[record] & 15) == tagBytes) )); then
+    select_literal "$record" "$pair" && return 0
+    return 1
+  fi
   (( result = record ))
   if (( (nodeTag[result] & 15) == tagString )); then
     string_constructor "$result"
@@ -868,11 +1006,17 @@ function infer_projection(term: number, checked: number): boolean {
   (( head = result ))
   visible "$family" || reject "projection of an unknown family"
   (( (nodeTag[head] & 15) == tagConstant && nodeLeft[head] == family && constantKind[family] == constantInductive )) || reject "projection of another family"
+  if (( flagged == 1 )); then
+    has_flag "$family" "$flagProjections" || reject "projection of a non-structure"
+    (( constantJob[family] < currentDeclaration || currentStage > 1 )) || reject "projection of an unchecked family"
+  fi
   (( inductiveConstructorCount[family] == 1 && inductiveIndices[family] == 0 && stackTop - base == inductiveParameters[family] )) || reject "projection of a non-structure"
   local constructor: number = "$((constructorList[inductiveConstructorStart[family]]))"
   (( field < constructorFields[constructor] )) || reject "projection index out of bounds"
-  if is_proposition "$type"; then
-    (( proposition = 1 ))
+  if (( flagged == 0 )); then
+    if is_proposition "$type"; then
+      (( proposition = 1 ))
+    fi
   fi
   constant_type "$constructor" "$((nodeRight[head]))"
   (( type = result ))
@@ -951,6 +1095,8 @@ function infer(term: number, checked: number): boolean {
     (( constantKind[knownName[knownNat]] == constantInductive )) || reject "natural literal requires Nat"
   elif (( tag == tagString )); then
     string_type "$term"
+  elif (( tag == tagBytes )); then
+    bytes_type "$term"
   else
     reject "unexpected expression"
   fi
@@ -1072,7 +1218,7 @@ function quick_equal(left: number, right: number): boolean {
       (( result = 2 ))
       return 0
     fi
-    if (( leftTag == tagString )); then
+    if (( leftTag == tagString || leftTag == tagBytes )); then
       (( result = 2 ))
       return 0
     fi

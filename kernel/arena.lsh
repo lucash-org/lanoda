@@ -10,6 +10,7 @@ const tagProjection: number = 8
 const tagNatural: number = 9
 const tagString: number = 10
 const tagFree: number = 11
+const tagBytes: number = 12
 const levelZero: number = 1
 const levelSuccessor: number = 2
 const levelMaximum: number = 3
@@ -26,7 +27,7 @@ const comparisonMask: number = 1048575
 const limbBits: number = 30
 const limbMask: number = 1073741823
 
-declare -gi result=0 fuel=0 loading=1
+declare -gi result=0 fuel=0 loading=1 flagged=0
 declare -gi nodeCount=1 temporaryBase=0 pairCount=1 pairBase=0 levelCount=1
 declare -gi naturalCount=1 naturalBase=0 limbCount=0 limbBase=0 workSize=0 quotientSize=0
 declare -gi stackTop=0 walkEpoch=0 walkBase=0 walkCount=0 walkReversed=0 walkLevel=0

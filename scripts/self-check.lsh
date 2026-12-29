@@ -28,7 +28,7 @@ if (( expected < 27 || proven != expected )); then
 fi
 expected="$(awk '/^[[:space:]]*ensures([[:space:]]|$)/ { n++ } END { print n+0 }' kernel/*.lsh compiler/*.lsh)"
 proven="$(grep -cE '^(kernel|compiler)/.*: note: proven .ensures ' "$scratch/kernel" || true)"
-if (( expected < 22 || proven != expected )) || grep -q 'verification skipped' "$scratch/kernel"; then
+if (( expected < 23 || proven != expected )) || grep -q 'verification skipped' "$scratch/kernel"; then
   echo "Incomplete kernel verification ($proven of $expected postconditions proven)" >&2
   exit 1
 fi

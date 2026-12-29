@@ -53,7 +53,7 @@ inductiveParameters u32 26 frozen
 inductiveConstructorStart u32 26 frozen
 inductiveConstructorCount u32 26 frozen
 inductiveRecursive u8 26 frozen
-inductiveReflexive u8 26 frozen
+inductiveFlags u8 26 frozen
 inductiveNested u32 26 frozen
 constructorInductive u32 26 frozen
 constructorIndex u32 26 frozen

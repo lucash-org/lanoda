@@ -1,6 +1,6 @@
 # typed: strong
 import { it, expect, run } from "gh:lucash-org/lest@^0"
-import { absent_axiom, bounded_digits, canonical_digits, claimed_job, earlier_entry, full_account, high_surrogate, joined_surrogates, low_surrogate, names_axiom, names_constructor, names_family, names_operation, names_quotient, names_theorem, permitted_axiom, regular_height, target_statement, unicode_character } from "../kernel/rules.lsh"
+import { absent_axiom, bounded_digits, canonical_digits, claimed_job, earlier_entry, full_account, high_surrogate, joined_surrogates, low_surrogate, names_axiom, names_constructor, names_family, names_operation, names_quotient, names_theorem, permitted_axiom, regular_height, supported_format, target_statement, unicode_character } from "../kernel/rules.lsh"
 
 declare -gA known
 while read -r word name value; do
@@ -45,6 +45,16 @@ it "names the primitive constants of each kind" do
   expect "$(accepted_names names_quotient)" to-be "Quot QuotInduction QuotLift QuotMake "
   expect "$(accepted_names names_theorem)" to-be "DivisionByZero DivisionIdentity DivisorStep DivisorZero FunctionTarget HalfTarget PrimitiveTarget RemainderBound Target ZetaTarget "
   expect "$(accepted_names target_statement)" to-be "FunctionTarget HalfTarget PrimitiveTarget Target ZetaTarget "
+done
+
+it "accepts only the two supported format versions" do
+  run -0 { supported_format 3 1 0 }
+  run -0 { supported_format 3 2 0 }
+  run -1 { supported_format 3 0 0 }
+  run -1 { supported_format 3 3 0 }
+  run -1 { supported_format 3 2 1 }
+  run -1 { supported_format 2 2 0 }
+  run -1 { supported_format 4 2 0 }
 done
 
 it "accepts only a full account" do

@@ -38,7 +38,7 @@ scripts/interpret-kernel.sh fixtures/hidden-index.ndjson
 | `kernel/inductive.lsh` | Inductive, mutual and nested families, recursors |
 | `kernel/primitive.lsh` | Permitted axioms, quotients, pinned families |
 | `kernel/certificate.lsh` | Certificates for native arithmetic |
-| `kernel/load.lsh` | Strict parser for canonical NDJSON 3.1.0 |
+| `kernel/load.lsh` | Strict parser for NDJSON 3.1.0 and 3.2.0 |
 | `kernel/verify.lsh` | Declaration order, workers, final account |
 | `kernel/machine.lsh` | Input lines, output, faults, start of a worker |
 | `kernel/digest.lsh` | SHA-256 of the input |
@@ -97,7 +97,7 @@ too large for its array.
 
 ## Proven contracts
 
-`kernel/rules.lsh` contains 19 small pure rules with 22 `ensures` clauses. Z3
+`kernel/rules.lsh` contains 20 small pure rules with 23 `ensures` clauses. Z3
 proves each clause for all values of the arguments, through `lsc --verify`:
 
 ```sh
@@ -200,6 +200,7 @@ checkers are test references only. They do not decide a verdict.
 | `lvx lest tests/kernel.test.lsh` | All of the subjects below, with small samples |
 | `lvx lest tests/kernel-rules.test.lsh` | Proven contracts and the numbers of the known names |
 | `scripts/test-kernel-adversary.py` | Invalid exports, universes and arithmetic against Python models |
+| `scripts/test-export-format.py` | Formats 3.1.0 and 3.2.0, field order, unknown fields, flags |
 | `scripts/test-kernel-mutations.py` | Changed Lean exports against an external checker |
 | `scripts/test-kernel-parity.py` | Compiled kernel against the interpreter |
 | `scripts/test-compile-kernel.py` | Compiler against the interpreter, refused text, faults |
@@ -242,7 +243,11 @@ above the limit of Lean. The kernel now refuses all of these.
 ## Limits
 
 - The kernel refuses unsafe and partial declarations.
-- The parser accepts only the canonical key order of `lean4export` 3.1.0.
+- The parser accepts the fields in any order, but it refuses spaces between the
+  JSON tokens. See [the export formats](export-format.md).
+- In format 3.2.0, the kernel refuses some equalities that Lean 4.38 accepts.
+  Examples are eta for functions into a unit-like type, and eta for a
+  constructor or a recursor without all its arguments.
 - A file without a challenge has no end marker. A file that stops after a
   complete record is a smaller valid export. Use the challenge and the input
   digest for a final verdict.

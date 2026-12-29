@@ -1,4 +1,16 @@
 # typed: strong
+export function supported_format(major: number, minor: number, patch: number): boolean
+  ensures result == (major == 3 && (minor == 1 || minor == 2) && patch == 0)
+{
+  if (major != 3 || patch != 0) {
+    return 1
+  }
+  if (minor != 1 && minor != 2) {
+    return 1
+  }
+  return 0
+}
+
 export function earlier_entry(index: number, count: number): boolean
   ensures result == (index >= 0 && index < count)
 {

@@ -250,6 +250,14 @@ function related(relation: number, left: number, right: number): boolean {
   return 0
 }
 
+function quotient_level(level: number): boolean {
+  (( result = level ))
+  if (( flagged == 1 )); then
+    level_maximum "$oneLevel" "$level"
+  fi
+  return 0
+}
+
 function sound_type(level: number): boolean {
   local levels: number = 0
   local left: number = 0
@@ -266,7 +274,9 @@ function sound_type(level: number): boolean {
   (( right = result ))
   quotient_term "$knownQuot" "$levels" 4
   (( body = result ))
-  known_term "$knownEq" "$levels"
+  quotient_level "$level"
+  single_level "$result"
+  known_term "$knownEq" "$result"
   make_node "$tagApply" "$result" "$body"
   make_node "$tagApply" "$result" "$left"
   make_node "$tagApply" "$result" "$right"
@@ -397,7 +407,8 @@ function check_quotient(name: number): boolean {
     only_parameter "$names"
     (( level = result ))
     if (( known == knownQuot )); then
-      sort_of "$level"
+      quotient_level "$level"
+      sort_of "$result"
       under_relation "$level" "$result"
     elif (( known == knownQuotMake )); then
       single_level "$level"
