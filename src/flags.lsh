@@ -1,0 +1,40 @@
+# typed: strong
+import { reject } from "./errors.lsh"
+
+declare -gi formatFlagged
+
+export function require_flags(family: Record<string, unknown>): boolean {
+  if (( formatFlagged == 0 )); then
+    [[ "${family[isReflexive]}" == true || "${family[isReflexive]}" == false ]] || reject "invalid flags of an inductive type"
+    for flag in isImpredicative isK hasProjections hasEta hasLargeElim; do
+      [[ -z "${family[$flag]}" ]] || reject "invalid flags of an inductive type"
+    done
+    return 0
+  fi
+  [[ -z "${family[isReflexive]}" ]] || reject "invalid flags of an inductive type"
+  for flag in isImpredicative isK hasProjections hasEta hasLargeElim; do
+    [[ "${family[$flag]}" == true || "${family[$flag]}" == false ]] || reject "invalid flags of an inductive type"
+  done
+}
+
+export function match_flags(family: Record<string, unknown>, expected: string): boolean {
+  (( formatFlagged == 1 )) || return 0
+  local declared: string = ""
+  for flag in isImpredicative isK hasProjections hasEta hasLargeElim; do
+    if [[ "${family[$flag]}" == true ]]; then
+      declared+=" $flag"
+    fi
+  done
+  [[ "$declared" == "${expected:+ $expected}" ]] || reject "unsupported flags of an inductive type"
+}
+
+export function match_known_flags(family: string, name: string): boolean {
+  case "$name" in
+    Nat|Bool|False) match_flags "$family" "hasLargeElim" ;;
+    Eq) match_flags "$family" "isK hasLargeElim" ;;
+    True) match_flags "$family" "isK hasProjections hasEta hasLargeElim" ;;
+    And|Iff|OfNat) match_flags "$family" "hasProjections hasEta hasLargeElim" ;;
+    Nonempty) match_flags "$family" "isImpredicative" ;;
+    *) reject "unsupported flags of $name" ;;
+  esac
+}

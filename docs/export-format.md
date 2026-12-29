@@ -115,12 +115,26 @@ lanoda accepts the format versions `3.1.0` and `3.2.0`. It refuses each other
 version. A new version can change the kernel rules, as 3.2.0 did. Thus it is
 not safe to read version 3.3.0 or 4.0.0 as an older version.
 
-lanoda reads the fields in any order and permits spaces between the JSON tokens.
-It ignores an unknown field, but only if the value is correct JSON. It refuses:
+lanoda reads the fields in any order. It ignores an unknown field in a record,
+but only if the value is correct JSON. It also ignores an unknown field in a
+3.2.0 header. It refuses:
 
 - a record without a known payload, or with two payloads
-- a missing field or a repeated field
+- a missing field
 - a field with a value of the wrong type
 - a flag that belongs to the other format version
 - a flag that the rules above do not permit
-- a proof that needs a property that the flags do not give.
+- a proof that needs a property that the flags do not give
+- text that is not valid UTF-8
+- a recursor with a name that does not agree with its type.
+
+The two checkers have these differences:
+
+| Item | Compiled kernel | Interpreted checker |
+|---|---|---|
+| Spaces between the JSON tokens | Refused | Permitted |
+| Repeated field in one object | Refused | The last value applies |
+| Escape in a field name | Refused | Permitted |
+| Unknown field in a 3.1.0 header | Refused at each level | Refused at the top level |
+| Flags that are permitted, but not equal to the calculated flags | Accepted | Refused as unsupported |
+| `byteArrayVal` | Accepted | Refused as unsupported |

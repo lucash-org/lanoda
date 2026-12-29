@@ -6,7 +6,7 @@ declare -gi lanodaVerificationComplete
 
 function usage(): boolean {
   echo 'Usage: lanoda [--verbose] [--fuel N | --total-fuel N --per-declaration-fuel N] [--file] FILE'
-  echo 'Independently type-check small Lean 4 NDJSON 3.1.0 exports.'
+  echo 'Independently type-check small Lean 4 NDJSON 3.1.0 and 3.2.0 exports.'
   echo 'Supports small Prelude inductives and a subset of Lean terms. Checked axiom signatures are reported.'
   echo '  --verbose   Print each checked declaration'
   echo '  --fuel N    Limit kernel work (default 50000, maximum 999999)'

@@ -1,6 +1,7 @@
 # lanoda
 
-lanoda independently type-checks Lean 4 NDJSON 3.1.0 exports.
+lanoda independently type-checks Lean 4 NDJSON exports in the
+[formats 3.1.0 and 3.2.0](docs/export-format.md).
 The checker is written in a strongly typed bash alternative called [Lucash](https://github.com/lucash-org/lucash).
 It runs without Lean, a separate JSON parser or a solver.
 
@@ -235,7 +236,7 @@ lsc --level strong --verify src/guards.lsh src/debruijn.lsh src/arity.lsh
 | `debruijn.lsh` | Shift and lowering bounds, context positions, binder cutoffs, field bounds and reversed projection slots |
 | `arity.lsh` | Family sizes, argument counts, recursor saturation, minor positions and the bounds of the equality recursor spine |
 
-The compiled kernel has 22 more proven postconditions in `kernel/rules.lsh`. See
+The compiled kernel has 23 more proven postconditions in `kernel/rules.lsh`. See
 [its contracts](docs/compiled-kernel.md#proven-contracts).
 
 CI requires all of these postconditions to be proven and checks that reversing the
@@ -362,6 +363,20 @@ cp "$fixtures/HigherOrderRecursors.lean" .
 for declaration in accessibilityIntro accessibilityRec accessibilityLargeRec accessibilityChildRec higherOrderRec indexedHigherOrderRec dependentHigherOrderRec mixedHigherOrderRec; do
   PATH="$lean435/bin:$PATH" LEAN_PATH=. "$lean435/bin/leanexport" HigherOrderRecursors -- "$declaration" > "higher-order-$declaration.ndjson"
   cmp "higher-order-$declaration.ndjson" "$fixtures/higher-order-$declaration.ndjson"
+done
+```
+
+The fixtures of format 3.2.0 come from `fixtures/FormatFlags.lean`. Lean
+4.38.0-rc1 contains the exporter. Set `lean438` to the folder of that toolchain:
+
+```sh
+cp "$fixtures/FormatFlags.lean" .
+"$lean438/bin/lean" -o FormatFlags.olean FormatFlags.lean
+for file in "$fixtures"/format-*.ndjson; do
+  leaf="${file##*/}"
+  declaration="${leaf#format-}"
+  PATH="$lean438/bin:$PATH" LEAN_PATH=. "$lean438/bin/leanexport" FormatFlags -- "${declaration%.ndjson}" > "$leaf"
+  cmp "$leaf" "$file"
 done
 ```
 

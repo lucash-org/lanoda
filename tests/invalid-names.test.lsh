@@ -1,0 +1,47 @@
+# typed: strong
+import { it, expect, run } from "gh:lucash-org/lest@^0"
+
+function reject_name(bytes: string, reason: string): boolean {
+  local scratch: string = "$(mktemp)"
+  head -1 fixtures/parser.ndjson > "$scratch"
+  printf '{"in":1,"str":{"pre":0,"str":"a' >> "$scratch"
+  printf "$bytes" >> "$scratch"
+  printf '"}}\n' >> "$scratch"
+  sed -n '3,$p' fixtures/parser.ndjson >> "$scratch"
+  run -1 { lucash bin/lanoda.lsh "$scratch" }
+  expect "$stderr" to-contain "$reason"
+  rm -f "$scratch"
+}
+
+it "rejects a name with a byte that is not UTF-8" do
+  reject_name '\xff' "invalid text encoding"
+  reject_name '\xc3' "invalid text encoding"
+done
+
+it "rejects a name with an encoded surrogate or an overlong form" do
+  reject_name '\xed\xa0\x80' "invalid text encoding"
+  reject_name '\xc0\xaf' "invalid text encoding"
+done
+
+it "rejects a NUL byte that hides an invalid byte" do
+  reject_name '\xff\000' "invalid text encoding"
+done
+
+it "accepts valid names that are not ASCII, with and without a last newline" do
+  local scratch: string = "$(mktemp)"
+  sed 's/"str":"T"/"str":"Té😀"/' fixtures/parser.ndjson > "$scratch"
+  run -0 { lucash bin/lanoda.lsh "$scratch" }
+  printf '%s' "$(cat "$scratch")" > "$scratch.short"
+  run -0 { lucash bin/lanoda.lsh "$scratch.short" }
+  rm -f "$scratch" "$scratch.short"
+done
+
+it "rejects a recursor with a wrong name" do
+  local scratch: string = "$(mktemp)"
+  for file in family-listConstructor rec-boolRecTrue format-choiceProof; do
+    sed 's/"str":"rec"/"str":"not_rec"/' "fixtures/$file.ndjson" > "$scratch"
+    run -1 { lucash bin/lanoda.lsh "$scratch" }
+    expect "$stderr" to-contain "wrong recursor name"
+  done
+  rm -f "$scratch"
+done

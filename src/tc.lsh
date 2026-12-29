@@ -1,4 +1,5 @@
 # typed: strong
+import { require_flags, match_flags, match_known_flags } from "./flags.lsh"
 import { bounded_family_size, valid_eq_spine, matches_arity } from "./arity.lsh"
 import { in_context, refers_to_field, valid_field } from "./debruijn.lsh"
 import { quotient_complete, allows_quotient_axiom, fresh_declaration, is_allowed_axiom } from "./guards.lsh"
@@ -13,6 +14,7 @@ import { whnf, begin_normal_cache, end_normal_cache } from "./whnf.lsh"
 import { defeq } from "./defeq.lsh"
 import { reduce_recursor } from "./recursors.lsh"
 declare -gA nameIds inferredTypes
+declare -gi formatFlagged
 declare -gi inferCacheCount normalCacheEnabled remaining nextExprId nextLevelId lanodaVerificationComplete
 const traceCountsDebug: string = "$LANODA_TRACE_COUNTS_DEBUG"
 
@@ -989,9 +991,10 @@ function register_family(payload: string): boolean {
   fresh_structure_name "$identifier"
   [[ -n "${base[all]}" && -n "${base[ctors]}" &&
      ( "${base[isRec]}" == true || "${base[isRec]}" == false ) &&
-     ( "${base[isReflexive]}" == true || "${base[isReflexive]}" == false ) && "${base[isUnsafe]}" == false &&
+     "${base[isUnsafe]}" == false &&
      "${base[numNested]}" =~ ^(0|[1-9][0-9]?)$ ]] ||
     reject "unsupported inductive $name (invalid family metadata)"
+  require_flags "${types[0]}"
   local all: number[] = "${base[all]}"
   local declaredConstructors: number[] = "${base[ctors]}"
   [[ "${all[*]}" == "$identifier" && "${#declaredConstructors[@]}" == "${#constructors[@]}" ]] || reject "invalid structure group identities $name"
@@ -1051,6 +1054,7 @@ function register_family(payload: string): boolean {
   local fields: number = 0
   local proofProjectionCount: number = 0
   local recursiveFamily: string = false
+  local impredicativeFamily: string = false
   local higherSeen: string = false
   local -a recursiveFieldPositions recursionOrder nonProofFields
   local higherConstructor: string = false
@@ -1126,7 +1130,9 @@ function register_family(payload: string): boolean {
         if [[ "$proposition" == true ]] && (( proofProjectionCount == fields )) && equal_levels "$fieldSort" 0; then
           proofProjectionCount=$((proofProjectionCount+1))
         fi
-        if [[ "$proposition" == false ]]; then
+        if [[ "$proposition" == true ]]; then
+          equal_levels "$fieldSort" 0 || impredicativeFamily=true
+        else
           level_bound "$fieldSort" "$structureSort" || reject "structure field universe too large $name"
         fi
         if [[ "$largeElimination" == true ]]; then
@@ -1177,9 +1183,35 @@ function register_family(payload: string): boolean {
     genericCtorHigher[constructor]="$higherConstructor"
   done
   [[ "${base[isRec]}" == "$recursiveFamily" ]] || reject "structure recursion metadata mismatch $name"
-  [[ "${base[isReflexive]}" == "$higherSeen" ]] || reject "structure reflexivity metadata mismatch $name"
+  [[ "$formatFlagged" == 1 || "${base[isReflexive]}" == "$higherSeen" ]] || reject "structure reflexivity metadata mismatch $name"
   if (( nestedCount > 0 )); then
     [[ "$nestedSeen" == true ]] || reject "nested recursion metadata mismatch $name"
+  fi
+  local derivedFlags: string = ""
+  local projectable: string = false
+  if (( formatFlagged == 1 )); then
+    largeElimination=false
+    if [[ "$impredicativeFamily" == true ]]; then
+      derivedFlags+=" isImpredicative"
+    elif [[ "$alwaysType" == true || "${#ids[@]}" == 0 ]]; then
+      largeElimination=true
+    fi
+    if [[ "$proposition" == true && "${#ids[@]}" == 1 && "$fields" == 0 ]]; then
+      derivedFlags+=" isK"
+      largeElimination=true
+    fi
+    if [[ "$impredicativeFamily" == false && "${#ids[@]}" == 1 && "$indexCount" == 0 ]]; then
+      derivedFlags+=" hasProjections"
+      projectable=true
+      if [[ "$recursiveFamily" == false ]]; then
+        derivedFlags+=" hasEta"
+        largeElimination=true
+      fi
+    fi
+    if [[ "$largeElimination" == true ]]; then
+      derivedFlags+=" hasLargeElim"
+    fi
+    match_flags "${types[0]}" "${derivedFlags# }"
   fi
 
   signatures[identifier]="$family"
@@ -1211,7 +1243,13 @@ function register_family(payload: string): boolean {
       local recEntry: Record<string, unknown> = "$recMember"
       if [[ "${names[${recEntry[name]}]}" == "$name.rec" ]]; then
         local recLevels: number[] = "${recEntry[levelParams]}"
-        if [[ "$alwaysType" == true || "$proposition" == false ]]; then
+        if (( formatFlagged == 1 )); then
+          local eliminationOffset: number = 0
+          if [[ "$largeElimination" == true ]]; then
+            eliminationOffset=1
+          fi
+          register_generic_rec "$recMember" "$identifier" "$count" "$indexCount" "$eliminationOffset" "${ids[*]}"
+        elif [[ "$alwaysType" == true || "$proposition" == false ]]; then
           register_generic_rec "$recMember" "$identifier" "$count" "$indexCount" 1 "${ids[*]}"
         elif [[ "${#recLevels[@]}" == "${#universes[@]}" ]]; then
           register_generic_rec "$recMember" "$identifier" "$count" "$indexCount" 0 "${ids[*]}"
@@ -1226,7 +1264,8 @@ function register_family(payload: string): boolean {
   # Only nonrecursive, nonindexed singleton constructors may project.
   # Exact Prop families expose only the independently checked proof prefix.
   # Conditional sorts and data fields of propositions remain unsupported.
-  if [[ "$indexCount" == 0 && "$recursiveFamily" == false && "${#ids[@]}" == 1 && "$fields" != 0 ]]; then
+  if [[ "$indexCount" == 0 && "$recursiveFamily" == false && "${#ids[@]}" == 1 && "$fields" != 0 &&
+        ( "$formatFlagged" == 0 || "$projectable" == true ) ]]; then
     if [[ "$alwaysType" == true || "$proposition" == true ]]; then
       structureConstructors[identifier]="${ids[0]}"
       structureParameters[identifier]="$count"
@@ -1238,6 +1277,17 @@ function register_family(payload: string): boolean {
   fi
 }
 
+function check_recursor_names(name: string, nested: string, recursors: Record<string, unknown>[]): boolean {
+  for member in "${recursors[@]}"; do
+    local entry: Record<string, unknown> = "$member"
+    local recursor: string = "${names[${entry[name]}]}"
+    [[ "$recursor" != "$name.rec" ]] || continue
+    local position: string = "${recursor#"$name.rec_"}"
+    [[ "$recursor" == "$name.rec_$position" && "$position" =~ ^[1-9][0-9]?$ && "$nested" =~ ^[1-9][0-9]?$ ]] || reject "wrong recursor name $recursor"
+    (( position <= nested )) || reject "wrong recursor name $recursor"
+  done
+}
+
 function verify_inductive(payload: string): boolean {
   local group: Record<string, unknown> = "$payload"
   local types: Record<string, unknown>[] = "${group[types]}"
@@ -1245,8 +1295,13 @@ function verify_inductive(payload: string): boolean {
   [[ "${#types[@]}" == 1 ]] || reject "unsupported mutual inductive"
   local base: Record<string, unknown> = "${types[0]}"
   local identifier: number = "${base[name]}"
+  check_recursor_names "${names[identifier]}" "${base[numNested]:-0}" "${group[recs]}"
   case "${names[identifier]}" in
     Nat|Eq|True|False|Bool|And|Iff|Nonempty|OfNat)
+      if (( formatFlagged == 1 )); then
+        require_flags "${types[0]}"
+        match_known_flags "${types[0]}" "${names[identifier]}"
+      fi
       register_inductive "$payload"
       if [[ "${names[identifier]}" == OfNat ]]; then
         local ctor: Record<string, unknown> = "${constructors[0]}"
