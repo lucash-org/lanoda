@@ -1,4 +1,7 @@
 lineBytes u8 0 window
+unknownDepth u32 8 scratch
+unknownStart u32 8 scratch
+unknownLength u32 8 scratch
 textBytes u8 30 frozen
 textStart u32 24 frozen
 textLength u32 24 frozen

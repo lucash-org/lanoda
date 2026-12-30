@@ -126,7 +126,13 @@ but only if the value is correct JSON. It also ignores an unknown field in a
 - a flag that the rules above do not permit
 - a proof that needs a property that the flags do not give
 - text that is not valid UTF-8
-- a recursor with a name that does not agree with its type.
+- a recursor with a name that does not agree with its type
+- a recursor with a type that does not agree with its family.
+
+lanoda is stricter than Lean in these cases. `lean4export` does not write them:
+
+- The type of `Quot` must use `max 1 u`. lanoda refuses `max u 1`.
+- A text literal in a 3.2.0 file needs a `ByteArray` with the flag `hasEta`.
 
 The two checkers have these differences:
 
@@ -135,6 +141,9 @@ The two checkers have these differences:
 | Spaces between the JSON tokens | Refused | Permitted |
 | Repeated field in one object | Refused | The last value applies |
 | Escape in a field name | Refused | Permitted |
+| Escape in a fixed value, for example `"safe"` or `"default"` | Refused | Permitted |
+| More than 256 unknown fields in the objects that contain each other | Refused | Permitted |
+| `isRec` or `isReflexive` is absent in a known 3.1.0 family, for example `Nat` | Refused | Permitted, because the family is fixed |
 | Unknown field in a 3.1.0 header | Refused at each level | Refused at the top level |
 | Flags that are permitted, but not equal to the calculated flags | Accepted | Refused as unsupported |
 | `byteArrayVal` | Accepted | Refused as unsupported |

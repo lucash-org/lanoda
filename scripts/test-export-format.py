@@ -191,6 +191,24 @@ def check_unknown_values(suite):
     for value in ("", "01", "1.", ".5", "+1", "1e", "-", "tru", "True", "nul", "'a'", '"', '"\\x"', '"\\ud800"', '"\t"', "[1,]", "[,1]", "[1 2]", "[", '{"a"}', '{"a":}', '{"a":1,}', "{a:1}", '{"a":1 "b":2}', "[}", "NaN", "0x1", "[" * 100 + "]" * 100, "1 "):
         suite.expect(f"malformed unknown value {value[:20]}", with_line(f'{{"in":1,"str":{{"pre":0,"str":"first","future":{value}}}}}'), "")
     suite.expect("unknown value that is not UTF-8", ("\n".join(with_line('{"in":1,"str":{"pre":0,"str":"first","future":"@"}}').lines) + "\n").encode().replace(b"@", b"\xff"), "invalid text encoding")
+    for label, value in (
+        ("two unknown fields in a nested object", '{"a":1,"a":1}'),
+        ("two unknown fields around an object", '{"a":1,"b":{"a":2},"a":3}'),
+        ("two unknown fields in a list", '[{"a":1},{"b":1,"b":2}]'),
+        ("two unknown fields without a text", '{"":1,"":2}'),
+    ):
+        suite.expect(label, with_line(f'{{"in":1,"str":{{"pre":0,"str":"first","future":{value}}}}}'), "repeated field")
+    for label, line in (
+        ("two unknown fields of a record", '{"note":1,"in":1,"note":2,"str":{"pre":0,"str":"first"}}'),
+        ("two unknown fields of a content", '{"in":1,"str":{"note":1,"pre":0,"str":"first","note":1}}'),
+        ("two unknown fields after a similar name", '{"in":1,"notes":0,"not":0,"note":1,"str":{"pre":0,"str":"first"},"note":1}'),
+    ):
+        suite.expect(label, with_line(line), "repeated field")
+    suite.expect("equal unknown fields of different objects", with_line('{"note":{"note":[{"note":1},{"note":1}],"other":{"note":2}},"in":1,"str":{"note":1,"pre":0,"str":"first"},"other":{"note":2}}'))
+    many = ",".join(f'"note{index}":0' for index in range(256))
+    suite.expect("256 unknown fields in one object", with_line(f'{{"in":1,"str":{{"pre":0,"str":"first"}},{many}}}'))
+    suite.expect("257 unknown fields in one object", with_line(f'{{"in":1,"str":{{"pre":0,"str":"first"}},{many},"last":0}}'), "too many unknown fields")
+    suite.expect("header with two unknown fields", replaced_header(header(NEW).replace('{"meta":', '{"note":1,"note":1,"meta":')), "repeated field")
     for label, line, message in (
         ("record with an unknown tag", '{"future":1}', "unsupported record"),
         ("indexed record with an unknown tag", '{"ie":0,"future":1}', "unsupported record"),
@@ -479,6 +497,30 @@ def check_challenges(suite):
     suite.expect("challenge in the newer format", targets(OLD), "challenge has another export format", [targets(NEW)])
 
 
+def check_challenge_rules(suite):
+    def solution(change=None):
+        export = family("Choice", 1, [[], []], ())
+        group = json.loads(export.lines[-1])
+        if change:
+            change(group["inductive"]["recs"][0]["rules"])
+        export.lines[-1] = write(group)
+        for target in adversary.TARGETS:
+            truth = export.arrow(export.sort(0), export.arrow(export.variable(0), export.variable(1)))
+            export.theorem(target, truth, export.function(export.sort(0), export.function(export.variable(0), export.variable(0))))
+        return export
+
+    message = "challenge declaration differs from the solution"
+    suite.expect("challenge with equal recursor rules", solution(), challenge=[solution()])
+    for label, change in (
+        ("one more recursor rule", lambda rules: rules.append(rules[0])),
+        ("many more recursor rules", lambda rules: rules.extend(rules * 5000)),
+        ("one recursor rule less", lambda rules: rules.pop()),
+        ("no recursor rules", lambda rules: rules.clear()),
+        ("another order of the recursor rules", lambda rules: rules.reverse()),
+    ):
+        suite.expect(f"challenge with {label}", solution(), message, [solution(change)])
+
+
 def check_definition_groups(suite):
     for version, message in ((NEW, None), (OLD, "unsupported mutual definition")):
         export = theorem(version)
@@ -524,6 +566,7 @@ def main():
     check_bytes(suite)
     check_texts(suite)
     check_challenges(suite)
+    check_challenge_rules(suite)
     check_definition_groups(suite)
     suite.finish()
     for failure in sorted(suite.failures):

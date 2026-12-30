@@ -2,13 +2,15 @@
 const textMask: number = 1048575
 const otherField: number = 1048576
 const deepestValue: number = 64
+const mostUnknownFields: number = 256
 const entryName: number = 1
 const entryLevel: number = 2
 const entryNode: number = 4
 const entryContent: number = 8
 
 declare -gi lineNumber=0 lineLength=0 cursor=0 declarationCount=0 comparing=0 comparedCount=0 targetCount=0 absentCount=0
-declare -gi groupAll=0 groupConstructors=0 fieldsSeen=0 headerExtra=0 firstChild=0 secondChild=0 exportNameCount=1 exportLevelCount=1 exportNodeCount=0 nameCount=1 textCount=1 textEnd=0 listCount=1 ruleCount=1
+declare -gi groupAll=0 groupConstructors=0 fieldsSeen=0 objectDepth=0 unknownCount=0 headerExtra=0 firstChild=0 secondChild=0 exportNameCount=1 exportLevelCount=1 exportNodeCount=0 nameCount=1 textCount=1 textEnd=0 listCount=1 ruleCount=1
+declare -ga unknownDepth unknownStart unknownLength
 declare -ga lineBytes exportName exportLevel exportNode nameParent nameText nameNumeric pairName textNext textHead
 declare -ga declarationKind declName declarationLine declarationStart declarationTypes declarationConstructors declarationRecursors
 
@@ -223,8 +225,22 @@ function next_item(count: number): boolean {
   return 0
 }
 
+function close_object(): boolean {
+  while (( unknownCount > 0 && unknownDepth[unknownCount - 1] == objectDepth )); do
+    (( unknownCount -= 1 ))
+  done
+  (( objectDepth -= 1 ))
+  return 0
+}
+
 function next_field(seen: number): boolean {
-  at_text '}' && return 1
+  if (( seen == 0 )); then
+    (( objectDepth += 1 ))
+  fi
+  if at_text '}'; then
+    close_object
+    return 1
+  fi
   if (( seen != 0 )); then
     expect_text ','
   fi
@@ -239,12 +255,34 @@ function take_field(seen: number, field: number): boolean {
   return 0
 }
 
+function same_bytes(first: number, second: number, length: number): boolean {
+  local index: number = 0
+  for (( index = 0; index < length; index++ )); do
+    (( lineBytes[first + index] == lineBytes[second + index] )) || return 1
+  done
+  return 0
+}
+
+function note_unknown_field(start: number, length: number): boolean {
+  local index: number = "$((unknownCount - 1))"
+  while (( index >= 0 && unknownDepth[index] == objectDepth )); do
+    if (( unknownLength[index] == length )); then
+      same_bytes "$((unknownStart[index]))" "$start" "$length" && reject "repeated field"
+    fi
+    (( index -= 1 ))
+  done
+  (( unknownCount < mostUnknownFields )) || reject "too many unknown fields"
+  (( unknownDepth[unknownCount] = objectDepth, unknownStart[unknownCount] = start, unknownLength[unknownCount] = length, unknownCount += 1 ))
+  return 0
+}
+
 function skip_field_name(): boolean {
   local start: number = "$textEnd"
   local first: number = "$cursor"
   scan_text
   (( textEnd - start == cursor - first - 2 )) || reject "escape in a field name"
   (( textEnd = start ))
+  note_unknown_field "$first" "$((cursor - first))"
   expect_text ':'
   return 0
 }
@@ -1505,11 +1543,13 @@ function load_recursor(): boolean {
     fi
   done
   require_fields "$seen" 2047
-  (( start = comparing == 1 ? recursorRuleStart[name] : ruleCount ))
-  store_rules "$base" "$start" "$rules"
   store_constant "$name" "$constantRecursor" 3 "$levels" "$type"
   if (( comparing == 1 )); then
     agree "$((recursorRuleCount[name]))" "$rules"
+  fi
+  (( start = comparing == 1 ? recursorRuleStart[name] : ruleCount ))
+  store_rules "$base" "$start" "$rules"
+  if (( comparing == 1 )); then
     agree "$((recursorSingleton[name]))" "$singleton"
     agree "$((recursorIndices[name]))" "$indices"
     agree "$((recursorMinors[name]))" "$minors"
