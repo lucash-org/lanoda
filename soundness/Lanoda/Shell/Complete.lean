@@ -92,7 +92,7 @@ theorem recursors_finish {A : Nat → Term → Term → Prop} (K : Limits R2 ok2
 theorem check_inductive_complete {A : Nat → Term → Term → Prop} (K0 : Limits R0 ok0) (H0 : Sharing T0 ok0 framed0 shared0) (P0 : Comparing R0) (K1 : Limits R1 ok1)
     (H1 : Sharing T1 ok1 framed1 shared1) (P1 : Comparing R1) (P2 : Comparing R2) (K2 : Limits R2 ok2) (E2 : Families R2)
     (hs2 : ∀ m, SortSpec T2 m) (he2 : ∀ m, EqualSpec T2 m) (C3 : RulePairs T3 A) (he3 : ∀ m, EqualSpec T3 m) (hi3 : ∀ m, InferSpec T3 m)
-    {n s ns} {start recursors : Int} {types pcount F M : Nat} {number : Nat → Nat} {starts : Nat → Int} {Q : Int → State → Prop}
+    {n s ns} {start recursors : Int} {types pcount M : Nat} {number : Nat → Nat} {starts : Nat → Int} {Q : Int → State → Prop}
     (hs0 : ∀ m, SortSpec T0 m) (hf0 : ∀ m, TotalSpec R0 "reduce_full" [] m) (he0 : ∀ m, EqualSpec T0 m)
     (hs1 : ∀ m, SortSpec T1 m) (hf1 : ∀ m, TotalSpec R1 "reduce_full" [] m) (he1 : ∀ m, EqualSpec T1 m) (hi1 : ∀ m, InferSpec T1 m)
     (hi2 : ∀ m, InferSpec T2 m) (hf2 : ∀ m, TotalSpec R2 "reduce_full" [] m) (w : Inv R0 s) (df : Defines R0 s) (l1 : 0 ≤ start ∧ start ≤ 2 ^ 40) (l2 : types ≤ 65535) (room : cost s + 2 ^ 60 ≤ 2 ^ 61)
@@ -100,7 +100,7 @@ theorem check_inductive_complete {A : Nat → Term → Term → Prop} (K0 : Limi
     (nm : Names s (s.array "constantLevels" (s.array "constructorList" start)) ns)
     (sites : ∀ p, Prepared s start types p → ∀ j : Nat, j < types → ∃ t, TypeSite T0 ok0 shared0 p (p.array "groupNames" j) t)
     (carry : ∀ Ps, framed0 Ps → framed1 Ps)
-    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : F * (M + 1) + M ≤ 65535) (small : recursors ≤ F)
+    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : types * (M + 1) + M ≤ 65535) (small : recursors ≤ types)
     (plain : Valueless s)
     (enter1 : ∀ p x y Ps l0, Prepared s start types p → TypesRead T0 framed0 p (s.scalar "stackTop") pcount types x Ps l0 → Calmly R0 x y → R1.good (staged y 1) ∧ Carried R0 R1 y)
     (total : before number types ≤ 65535)
@@ -108,11 +108,11 @@ theorem check_inductive_complete {A : Nat → Term → Term → Prop} (K0 : Limi
       y.scalar "currentStage" = 1 → ∀ j : Nat, j < types → Makers y (y.array "groupNames" j) (starts j) (number j) ∧
         ∀ i : Nat, i < number j → ∃ t, TypeSite T1 ok1 shared1 y (y.array "constructorList" (starts j + i)) t)
     (later : ∀ p y x Ps l0, 0 < types → Prepared s start types p → GroupRead T0 T1 framed1 shared1 p y x (s.scalar "stackTop") Ps l0 ns types number →
-      (∀ Hs k d, Expanded T1 x Ps.length types l0 (headsOf (p.array "groupNames") (ns.map .param) Ps types) Hs k 0 d → Hs.length ≤ F → ∀ h, Hs[k]? = some h →
+      (∀ Hs k d, Expanded T1 x Ps.length types l0 (headsOf (p.array "groupNames") (ns.map .param) Ps types) Hs k 0 d → Hs.length ≤ types → ∀ h, Hs[k]? = some h →
         ∃ ls us ks number count ns' t, RowSite T1 ok1 x Ps.length h ls us ks number count ns' t ∧ ∀ Hs (i : Nat) d,
-          Expanded T1 x Ps.length types l0 (headsOf (p.array "groupNames") (ns.map .param) Ps types) Hs k i d → i < number → Hs.length ≤ F →
-          ∃ ns' t, CellSite T1 ok1 x Ps.length l0 F Hs (x.array "constructorList" (ks + i)) ls us ns' t) ∧
-      (∀ v Hs d, Hs.length ≤ F → d ≤ 65535 → FieldsState T1 x (s.scalar "stackTop") Ps types l0 (headsOf (p.array "groupNames") (ns.map .param) Ps types) Hs.length 0 Hs d 0 v →
+          Expanded T1 x Ps.length types l0 (headsOf (p.array "groupNames") (ns.map .param) Ps types) Hs k i d → i < number → Hs.length ≤ types →
+          ∃ ns' t, CellSite T1 ok1 x Ps.length l0 types Hs (x.array "constructorList" (ks + i)) ls us ns' t) ∧
+      (∀ v Hs d, Hs.length ≤ types → d ≤ 65535 → FieldsState T1 x (s.scalar "stackTop") Ps types l0 (headsOf (p.array "groupNames") (ns.map .param) Ps types) Hs.length 0 Hs d 0 v →
         R2.good (staged v 2) ∧ Carried R1 R2 v) ∧
       (∀ q (count : Nat), recursors = count → Beyond ["familyHead", "familyName", "recursorName"] ["familyCount", "currentStage"] x q → ∀ i : Nat, i < count →
         ∃ t, NameSite q (q.array "constructorList" (start + types + i)) t) ∧

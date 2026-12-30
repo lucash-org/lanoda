@@ -65,10 +65,10 @@ theorem Pending.moved {c k tt v x y} (gr : Grow s t) (ar : ∀ a ∈ steadyNames
 theorem Entry.moved {c ns tt} (gr : Grow s t) (ar : ∀ a ∈ steadyNames, t.array a = s.array a) (h : Entry s "constantType" c ns tt) : Entry t "constantType" c ns tt :=
   h.grow gr (ar _ (by decide)) (ar _ (by decide))
 
-theorem Cohort.moved {c start types pcount number name type starts maker form recursor params shape F M} (gr : Grow s t)
+theorem Cohort.moved {c start types pcount number name type starts maker form recursor params shape M} (gr : Grow s t)
     (ar : ∀ a ∈ steadyNames, t.array a = s.array a) (cd : t.scalar "currentDeclaration" = s.scalar "currentDeclaration")
-    (p : Cohort W s c us start types pcount number name type starts maker form recursor params shape F M) :
-    Cohort W t c us start types pcount number name type starts maker form recursor params shape F M := by
+    (p : Cohort W s c us start types pcount number name type starts maker form recursor params shape M) :
+    Cohort W t c us start types pcount number name type starts maker form recursor params shape M := by
   have e0 := ar "declName" (by decide)
   have e1 := ar "declarationKind" (by decide)
   have e2 := ar "constructorList" (by decide)
@@ -96,8 +96,8 @@ theorem Cohort.moved {c start types pcount number name type starts maker form re
   have e24 := ar "ruleValue" (by decide)
   have e25 := ar "constructorIndex" (by decide)
   have e26 := ar "recursorSingleton" (by decide)
-  obtain ⟨g, b, one, fresh, apart, new, lone, stocked, current, counts, size, recursors, ml, rl, rk, rv, last, flat⟩ := p
-  refine ⟨?_, ?_, one, fresh, apart, new, ?_, ?_, ?_, ?_, size, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  obtain ⟨g, b, one, fresh, apart, new, stocked, current, counts, size, recursors, ml, rl, rk, rv, last, flat⟩ := p
+  refine ⟨?_, ?_, one, fresh, apart, new, ?_, ?_, ?_, size, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · obtain ⟨g1, g2, g3, g4, ⟨l1, l2, l3, l4, l5, l6⟩, g6, g7, g8⟩ := g
     refine ⟨by rw [e0, cd]; exact g1, by rw [e1, cd]; exact g2, by rw [e2]; exact g3, by rw [e3]; exact g4.grow gr,
       ⟨by rw [e4, cd]; exact l1, by rw [e5, cd]; exact l2, l3, l4, by rw [e2, e6]; exact l5, l6⟩, by rw [e2, e7]; exact g6, g7, fun j q => ?_⟩
@@ -110,7 +110,6 @@ theorem Cohort.moved {c start types pcount number name type starts maker form re
     · unfold Valueless; rw [e14, e9, cd]; exact b5
     · obtain ⟨a, x, h, r⟩ := b6 j i hj hi
       exact ⟨by rw [e2]; exact a, x, by rw [e8]; exact gr.holds h, r⟩
-  · unfold Lone; rw [e9, e14, e7, cd]; exact lone
   · unfold Stocked members; rw [e9, e11, e7, e14, e5, e2, e4]; exact stocked
   · unfold Current; rw [e14, cd]; exact current
   · rw [e6]; exact counts
@@ -138,8 +137,8 @@ theorem Cohort.moved {c start types pcount number name type starts maker form re
 inductive Script (s : State) (U : World) : Nat → World → Prop
   | none : Script s U 0 U
   | define {n U' c us k t v x y} : Script s U n U' → Pending U' (atJob s (s.scalar "currentDeclaration" + n)) c us k t v x y → Script s U (n + 1) (U'.define c us x y)
-  | group {n U' c us start types pcount number name type starts maker form recursor params shape F M} : Script s U n U' →
-      Cohort U' (atJob s (s.scalar "currentDeclaration" + n)) c us start types pcount number name type starts maker form recursor params shape F M →
+  | group {n U' c us start types pcount number name type starts maker form recursor params shape M} : Script s U n U' →
+      Cohort U' (atJob s (s.scalar "currentDeclaration" + n)) c us start types pcount number name type starts maker form recursor params shape M →
       Script s U (n + 1) (U'.group us types number name type maker form recursor params shape)
 
 /-- The job loop goes `n` times from the state `s` to the state `w`, and the kernel accepts each declaration. The counter of the walks has 64 bits, and the two

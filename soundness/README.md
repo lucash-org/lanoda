@@ -519,10 +519,9 @@ The declarations of inductive types have only these parts with a proof:
 
 - `Hypothesis.lean` proves `push_hypothesis` and `recursive_value` under the condition `ReopenSpec`. The
   condition says that `open_recursive_field` adds no family to the table while the kernel builds the
-  recursors. The kernel has no check for this. The condition is about each term that fits the
-  context. Thus it is false when the file has an earlier type with parameters, such as `List`: a term with a
-  new nested family makes the kernel add that family. For such a file, the theorems that need `ReopenSpec`
-  say nothing. When each earlier family has no parameters, `reopen_lone` in `Occurrence.lean` proves `ReopenSpec`.
+  recursors. `match_family` has a guard for this: it rejects a new nested family when the kernel builds the
+  recursors (`currentStage` is 2 or more). `reopen_guarded` in `Occurrence.lean` proves `ReopenSpec` from the guard.
+  Without the guard, the condition is false for a file with an earlier type that has parameters, and the proof fails.
 
 - `Minor.lean` proves `push_minor`, and `Checkrule.lean` proves `check_rule`. Both need the condition
   `ReopenSpec`. The minor premise has the fields and one hypothesis for each recursive field. The value of a
@@ -535,8 +534,8 @@ The declarations of inductive types have only these parts with a proof:
   `check_recursors_step` is the result for the whole function. `Restart.lean` has the facts about the new
   start state of each loop. The theorem has these conditions: the kernel state agrees with the theory when
   the universe parameter becomes active (`enter`) and when the recursors become visible (`visible`), and the
-  conditions of each loop hold (`families`, `makers`, `types`, and `rules`). `Accepted.lean` proves them for a group after a
-  file whose earlier families have no parameters.
+  conditions of each loop hold (`families`, `makers`, `types`, and `rules`). `Accepted.lean` proves them for a group
+  without nested types.
 
 - `Group.lean` proves seven loops of `check_inductive`: the names of the families, their types, the table of
   families, the headers of the constructors, the three flags, and the two loops that give exactly one
@@ -547,7 +546,8 @@ The declarations of inductive types have only these parts with a proof:
 - `Crowd.lean` proves that no function makes the table of families smaller while the kernel checks a group.
   `check_inductive` rejects a group when the number of recursors is not the number of families. Thus it
   rejects a crowded table. The limits are now about the file: at most `F` recursors, and at most `M`
-  constructors for each family, with `F * (M + 1) + M ≤ 65535`.
+  constructors for each family, with `F * (M + 1) + M ≤ 65535`. The theorems about a group use the number of the families
+  of the file for `F`. Thus each accepted group has no nested types (`Expanded.none`).
 
 - `Stage.lean` is about a new stage, in which more constants of the group become visible. The invariant and
   the definitions stay correct if no constant of the group has a value (`Valueless`), and if the larger
@@ -560,7 +560,7 @@ The declarations of inductive types have only these parts with a proof:
   `check_recursors`.
 - `Complete.lean` joins `check_inductive_step` and `check_recursors_step`. In `check_inductive_complete`,
   the condition `ready` replaces `finish`. `RecursorsReady` lists what it needs. This list includes
-  `ReopenSpec`, which is false for a file with an earlier type such as `List`.
+  `ReopenSpec`.
 - `Whole.lean` proves `check_group`. When it calls `check_inductive`, each constructor of the declaration is
   in a family of the group. `check_group_complete` joins `check_group`, `check_inductive`, and
   `pin_inductive`. It keeps the conditions of `check_inductive_complete`, and `pinned` says that the table
@@ -617,11 +617,11 @@ The declarations of inductive types have only these parts with a proof:
 - `Strict.lean`, `Occurrence.lean`, and `Positivity.lean` are about the fields of the constructors. `fields_sound`
   says: when `check_declaration` accepts a group, each field of each constructor is strictly positive (`Strict`),
   the universe of each field is at most the universe of the family, or the family is a proposition, and each
-  constructor makes a term of its own family (`Shapely`). The theorem is only for a group whose earlier
-  families have no parameters (`Lone`). Thus it does not include nested families. It assumes `Regularity` and the facts from
+  constructor makes a term of its own family (`Shapely`). The theorem is only for a group with
+  one recursor for each family. Thus it does not include nested types. Earlier families can have parameters. It assumes `Regularity` and the facts from
   the loader. It does not say that the recursors are correct.
-- `Gate.lean` is about the step from the constructors to `check_recursors`, also only when each earlier family has no
-  parameters. `group_later` proves the condition `later` of `check_inductive_complete`: the theory with the constructors
+- `Gate.lean` is about the step from the constructors to `check_recursors`, also only for a group without
+  nested types. `group_later` proves the condition `later` of `check_inductive_complete`: the theory with the constructors
   accepts the state of the next stage, the recursors have the facts for their names, and the test for the elimination
   can run. `gate_sound` says: when `check_declaration` accepts a group, it was at the start of `check_recursors` in a
   state that agrees with this theory (`GateKnown`). The group can eliminate into each universe only when `Large` is
@@ -631,7 +631,7 @@ The declarations of inductive types have only these parts with a proof:
   parameter active. With only the list `us`, the condition `enter` of `RecursorsReady` was false for such a group.
   `Judge.widen` keeps each judgment when more parameters are permitted.
 - `Ready.lean` proves the first conditions of `RecursorsReady` (`group_ready`): `universes`, `total`, `enter`,
-  `families`, and `makers`, which includes `ReopenSpec`. It is only for a group whose earlier families have no parameters.
+  `families`, and `makers`, which includes `ReopenSpec`. It is only for a group without nested types.
 - `Motivic.lean`, `Rectyped.lean`, `Premise.lean`, `Heading.lean`, and `Types.lean` prove the condition `types` for the
   same groups (`group_types`). The motives, the induction hypotheses, and the minor premises have types in the theory.
   The type that the kernel builds for each recursor is a type in the theory. The proof assumes facts from the loader
@@ -650,7 +650,7 @@ The declarations of inductive types have only these parts with a proof:
 - `Ruling.lean` proves the condition `rules` for the same groups (`group_rules`). The value that the kernel builds for each rule
   is a closed term. The kernel compares two values only after it infers a type for each of them. The proof assumes facts from the
   loader (`RulesKept`): each rule in the file has a closed value with at most `2 ^ 32` functions.
-- `Accepted.lean` joins all conditions (`group_accepted`). When `check_declaration` accepts a group whose earlier families have no parameters, the type
+- `Accepted.lean` joins all conditions (`group_accepted`). When `check_declaration` accepts a group without nested types, the type
   of each recursor and the value of each rule agree with the terms that the kernel builds from the families and the constructors
   (`GroupAccepted`). The theorem assumes `Regularity` and the facts from the loader. It does not say that the
   computation rules are correct in the theory, because the theory does not have these rules yet.
@@ -681,7 +681,7 @@ The declarations of inductive types have only these parts with a proof:
   the minor premise, although the kernel gives them different numbers. `rule_evenly` says that the two sides of the rule are closed terms with the
   same type. The right side is exactly the term that the kernel builds (`ruleValue`). The theorem uses the relations `Binders`, `Premises`, and
   `Calls` from the proofs about the kernel code. It assumes `Regularity`, `Separate`, and `Present`.
-- `Evened.lean` applies this to the kernel run. `group_computes` says: when `check_declaration` accepts a group whose earlier families have no parameters, each
+- `Evened.lean` applies this to the kernel run. `group_computes` says: when `check_declaration` accepts a group without nested types, each
   constructor has a rule with two sides of the same type, and the theory with all these rules is `Definitional`. The right side is the
   value in the file. `agreed_same` says that this value is equal in the theory to the value that the kernel builds. `group_rows` and `Row` say that the
   tables have these rules at the places where the kernel looks for them.
@@ -693,7 +693,7 @@ The declarations of inductive types have only these parts with a proof:
 - `Contexts.lean` changes judgments in a context of the kernel into closed functions and closed product types. `maker_general` gives the closed type of a
   constructor, and `grounded_of` gives `Grounded`.
 - `Grounds.lean` has `rule_evenly`: the rule that the kernel builds is correct, and it gives `Grounded`.
-- `Contracts.lean` has the result for the kernel code. `group_contracts` says: when `check_declaration` accepts a group whose earlier families have no parameters, the
+- `Contracts.lean` has the result for the kernel code. `group_contracts` says: when `check_declaration` accepts a group without nested types, the
   theory with the new rules is correct, and in this theory each recursor of the group with a constructor is equal to its reduct. `Sized` says that the
   lengths of the argument lists are the numbers in the arrays of the kernel. `Contracts` assumes `Separate`, `Injective`, and `Unique` for the theory with
   the rules. The theorem does not cover reserved names. The loader gives `Nat` and `List` such names, so these two types are not in this class.
@@ -702,7 +702,7 @@ The declarations of inductive types have only these parts with a proof:
   (`Recurses`). The fields are strictly positive (`GroupStrict`), and the elimination is permitted (`Case.Permitted`). `Assembled` has a constructor `recur`
   for such rules. Thus `Regularity`, `Separate`, and `Present` are now assumptions about theories with recursor rules too, and this makes them stronger.
   `Eliminators` does not say that the indices of a recursive call are free of the new recursors.
-- `Collected.lean` has `group_eliminators`: when `check_declaration` accepts a group whose earlier families have no parameters, its rules satisfy `Eliminators`. Thus the
+- `Collected.lean` has `group_eliminators`: when `check_declaration` accepts a group without nested types, its rules satisfy `Eliminators`. Thus the
   theory with the rules is a theory of `Assembled`.
 - `Backed.lean` is about recursors from earlier declarations. `Backed` says that a rule in the tables is a rule of the theory. `Backed.reduces` says that the
   reduction of the kernel with such a rule gives an equal term. `Plain`, `Drafted`, and `Filed` now have these facts (`ruled`). Before this change, they
@@ -735,7 +735,9 @@ The declarations of inductive types have only these parts with a proof:
   inductive types `Eq`, `Iff`, or `Nonempty`. Thus a theorem about axioms needs inductive types first.
 - `Bare.lean` and `Stock.lean` are examples. `seed` is a state without constants, and `stock` is a state with
   one visible definition. All conditions about the state are true for both, `infer` runs on both, and its
-  result is correct. `Compute.lean` has a form of the semantics that Lean can compute.
+  result is correct. `Compute.lean` has a form of the semantics that Lean can compute. Its state (`Fast`) has one entry for
+  each name that changed, and each write computes the new state at once. `call_of` says that each computed result is a
+  result of the semantics.
 - The conditions `HasUnits`, `HasRecords`, `HasSingles`, and `HasHidden` are only about well-formed contexts.
   `HasHidden.shape` is only about constants of the theory. Without these limits, a type that the kernel has
   not checked yet can make a condition false.
@@ -776,15 +778,16 @@ build this theory (`Assembled`).
   loader (`steadyNames`), so the facts stay true.
 - `Start.lean` proves that `start_worker` for worker 0 keeps these facts (`start_worker_step`, `Filed.region`). `worker_sound` is the
   theorem for a file that worker 0 checks. Its conditions are about the state after the loader.
-- `Lone` said before that no earlier declaration has a family. It now says that each earlier family has no parameters. A nested family needs a
-  parameter that contains the group, so the kernel adds no nested family (`Lone.quiet`).
-- `Zenith.lean` is an example with three declarations: a group, a definition that uses it, and a second group that uses the first one. Each
+- Earlier families can have parameters. Older versions of the theorem did not permit them. A group has one recursor for each family
+  (`Cohort.recursors`). `check_inductive` rejects a group when its table of families is longer, so the kernel adds no nested family.
+- `Zenith.lean` is an example with three declarations: a family with a parameter, a definition, and a second group. A constructor of the second
+  group has a field of the first family, applied to the definition. Each
   recursor has two rules, and one of them contains a recursive call. The Lean kernel computes `start_worker` and the three accepted runs. `zenith_sound` shows that all conditions
   about the state and the loader can be true together.
 
 The theorem does not include:
 
-- a file with an earlier family that has parameters, such as `List` or `Eq`, before another group
+- nested types, such as a tree whose constructor has a list of trees
 - structures (one constructor and no indices), and recursors with the `k` flag, such as the recursor of `Eq`
 - the reserved names of the loader, such as `Nat`, `List`, and `String`, and numerals and strings
 - axioms and quotients

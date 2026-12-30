@@ -1,5 +1,5 @@
 import Lanoda.Shell.Heading
-/-! The condition `types` of `check_recursors`, for a group whose earlier families have no parameters: the context with the parameters, the motives, and the minor premises is
+/-! The condition `types` of `check_recursors`, for a group without nested types: the context with the parameters, the motives, and the minor premises is
 correct, and the type that the kernel builds for each recursor is a type in the theory. -/
 namespace Lanoda.Shell
 open Kernel Lanoda.Full Lanoda.Full.Form
@@ -113,7 +113,7 @@ theorem group_driven {V : World} {vs : List Nat}
     (ty : ∀ j : Nat, j < types → s.array "constantLevels" (name j) = s.array "constantLevels" c)
     (cst : ∀ j, j < types → V.constants (name j) = some ⟨us, type j, none⟩) (tv : ∀ j, j < types → ∃ l, Judge V vs [] (typed (type j) (.sort l)))
     (mst : ∀ j i, j < types → i < number j → V.constants (maker j i) = some ⟨us, form j i, none⟩) (rs : RecursorsStated s start types)
-    (lone : Lone s) (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j)) (e : Begun us s u) (sub : ∀ m ∈ us, m ∈ vs)
+    (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j)) (e : Begun us s u) (sub : ∀ m ∈ us, m ∈ vs)
     {T : Typing (plainSetting V vs)} (eT : T = typing dv.founded.tight inj uniq cons (plainSetting V vs) (plain_meant V vs))
     {p y x v q r Ps l0 Hs d} (pr : Prepared u start types p)
     (rd : GroupRead T T (fun Rs => ∃ S G, Laid V vs Rs S G) (Shared V vs) p y x (u.scalar "stackTop") Ps l0 us types number)
@@ -133,10 +133,10 @@ theorem group_driven {V : World} {vs : List Nat}
   subst eT
   have sw := dv.founded.tight
   have lw := dv.founded.lawful vs
-  obtain ⟨gx, ax, dx, pl, o, fams⟩ := group_facts dv inj uniq cons fv g b nd cst tv lone current e sub pr rd
-  have cells := group_cells dv inj uniq cons fv g b nd cst tv lone current e sub pr rd
+  obtain ⟨gx, ax, dx, pl, o, fams⟩ := group_facts dv inj uniq cons fv g b nd cst tv current e sub pr rd
+  have cells := group_cells dv inj uniq cons fv g b nd cst tv current e sub pr rd
   have hist := gc.fields.history
-  have eh := hist.none o.lone o.own
+  have eh := hist.none (by rw [headsOf_length]; exact gc.few)
   subst eh
   have bq := gc.beyond
   have br : Beyond [] [] q r := (beyond_rich q).trans ov.went.beyond
@@ -237,7 +237,7 @@ theorem group_driven {V : World} {vs : List Nat}
     rw [List.getElem?_eq_getElem (by rw [hl]; exact hf)]
     obtain ⟨_, q⟩ := heads_get (List.getElem?_eq_getElem (l := headsOf (p.array "groupNames") (us.map .param) Ps types) (i := fam) (by rw [hl]; exact hf))
     rw [q, o.names fam hf]
-  obtain ⟨ns1, t1, a1, m1, Fs1, m2, Hs1, G1, en1, lk1, sp1, cn⟩ := hist.all o.lone o.own fam i (name fam) (us.map .param) (locals 0 Ps) q0 (.inl ⟨by rw [hl]; exact hf, by rw [ax _ (by decide) (by decide), mk.total]; exact_mod_cast hi⟩)
+  obtain ⟨ns1, t1, a1, m1, Fs1, m2, en1, lk1, sp1, cn⟩ := hist.all (by simp) fam i (name fam) (us.map .param) (locals 0 Ps) q0 (.inl ⟨by rw [hl]; exact hf, by rw [ax _ (by decide) (by decide), mk.total]; exact_mod_cast hi⟩)
   rw [cx] at en1 cn
   obtain rfl := en1.holds.unique en'.holds
   obtain rfl := (en1.names.unique en'.names).symm
@@ -255,7 +255,7 @@ theorem group_driven {V : World} {vs : List Nat}
     rw [own] at si
     rwa [si.unique st'] at this
   have made := maker_makes (z' := z2) (n := (s.array "inductiveIndices" (name fam)).toNat) lw mt' st' hform hc rd.framed (o.heads fam hf) (by rwa [own] at lk) sp (by rwa [own] at lk1) sp1 cn (by
-    rw [cn.none o.lone (o.current fam hf) q0, List.append_nil, cn.fields.none o.lone, List.getElem?_eq_getElem (by rw [hl]; exact hf)]
+    rw [List.append_nil, List.getElem?_eq_getElem (by rw [hl]; exact hf)]
     obtain ⟨_, q⟩ := heads_get (List.getElem?_eq_getElem (l := headsOf (p.array "groupNames") (us.map .param) Ps types) (i := fam) (by rw [hl]; exact hf))
     rw [q, o.names fam hf]) (by
       have := stocked _ (b.family fam hf).1
@@ -270,7 +270,7 @@ theorem group_types {V : World} {vs : List Nat}
     (ty : ∀ j : Nat, j < types → s.array "constantLevels" (name j) = s.array "constantLevels" c)
     (cst : ∀ j, j < types → V.constants (name j) = some ⟨us, type j, none⟩) (tv : ∀ j, j < types → ∃ l, Judge V vs [] (typed (type j) (.sort l)))
     (mst : ∀ j i, j < types → i < number j → V.constants (maker j i) = some ⟨us, form j i, none⟩) (rs : RecursorsStated s start types)
-    (lone : Lone s) (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j)) (e : Begun us s u) (sub : ∀ m ∈ us, m ∈ vs)
+    (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j)) (e : Begun us s u) (sub : ∀ m ∈ us, m ∈ vs)
     {T : Typing (plainSetting V vs)} (eT : T = typing dv.founded.tight inj uniq cons (plainSetting V vs) (plain_meant V vs))
     {p y x v q r Ps l0 Hs d} (pr : Prepared u start types p)
     (rd : GroupRead T T (fun Rs => ∃ S G, Laid V vs Rs S G) (Shared V vs) p y x (u.scalar "stackTop") Ps l0 us types number)
@@ -283,9 +283,9 @@ theorem group_types {V : World} {vs : List Nat}
   subst eT
   have sw := dv.founded.tight
   have lw := dv.founded.lawful vs
-  obtain ⟨gx, ax, dx, pl, o, fams⟩ := group_facts dv inj uniq cons fv g b nd cst tv lone current e sub pr rd
+  obtain ⟨gx, ax, dx, pl, o, fams⟩ := group_facts dv inj uniq cons fv g b nd cst tv current e sub pr rd
   have hist := gc.fields.history
-  have eh := hist.none o.lone o.own
+  have eh := hist.none (by rw [headsOf_length]; exact gc.few)
   subst eh
   have bq := gc.beyond
   have br : Beyond [] [] q r := (beyond_rich q).trans ov.went.beyond
@@ -299,7 +299,7 @@ theorem group_types {V : World} {vs : List Nat}
   have heads := o.heads
   intro z1 z2 Ms Ns l sc mm mi
   have w := mm.first.trans mm.second
-  obtain ⟨laidM, all, _, drivenAny, driven, makes⟩ := group_driven dv inj uniq cons fv g b nd ty cst tv mst rs lone stocked current e sub rfl pr rd gc ov z1 z2 Ms l sc mm
+  obtain ⟨laidM, all, _, drivenAny, driven, makes⟩ := group_driven dv inj uniq cons fv g b nd ty cst tv mst rs stocked current e sub rfl pr rd gc ov z1 z2 Ms l sc mm
   have hl : (headsOf (p.array "groupNames") (us.map .param) Ps types).length = types := headsOf_length
   have indexed : ∀ {z}, Since r z → ∀ j, j < types → z.array "inductiveIndices" (name j) = ((s.array "inductiveIndices" (name j)).toNat : Int) := fun w j lt => by
     have := stocked _ (b.family j lt).1
@@ -365,7 +365,7 @@ theorem group_types_ready {V : World} {vs : List Nat}
     (ty : ∀ j : Nat, j < types → s.array "constantLevels" (name j) = s.array "constantLevels" c)
     (cst : ∀ j, j < types → V.constants (name j) = some ⟨us, type j, none⟩) (tv : ∀ j, j < types → ∃ l, Judge V vs [] (typed (type j) (.sort l)))
     (mst : ∀ j i, j < types → i < number j → V.constants (maker j i) = some ⟨us, form j i, none⟩) (rs : RecursorsStated s start types)
-    (lone : Lone s) (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j)) (e : Begun us s u) (sub : ∀ m ∈ us, m ∈ vs)
+    (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j)) (e : Begun us s u) (sub : ∀ m ∈ us, m ∈ vs)
     {T : Typing (plainSetting V vs)} (eT : T = typing dv.founded.tight inj uniq cons (plainSetting V vs) (plain_meant V vs))
     {p y x v q r Ps l0 Hs d} (pr : Prepared u start types p)
     (rd : GroupRead T T (fun Rs => ∃ S G, Laid V vs Rs S G) (Shared V vs) p y x (u.scalar "stackTop") Ps l0 us types number)
@@ -375,6 +375,6 @@ theorem group_types_ready {V : World} {vs : List Nat}
     NamesFit r large names → ∀ z1 z2 Ms Ns, MotivesMade (plainSetting V vs) r z1 z2 (u.scalar "stackTop") Hs (eliminationOf large ns) Ps Ms →
       Minors T z2 Hs Ps.length (Ps ++ Ms) Hs.length 0 Ns → ∀ (j : Nat) h, Hs[j]? = some h → ∃ ls us ns t count M rn rt,
         RecursorSite T (Limited V vs) z2 (Ps ++ Ms ++ Ns) h (z2.array "recursorName" j) ls us ns t count (Ps.length + j) M rn rt :=
-  fun fit z1 z2 Ms Ns mm mi => (group_types dv inj uniq cons fv g b nd ty cst tv mst rs lone stocked current e sub eT pr rd gc ov z1 z2 Ms Ns _
+  fun fit z1 z2 Ms Ns mm mi => (group_types dv inj uniq cons fv g b nd ty cst tv mst rs stocked current e sub eT pr rd gc ov z1 z2 Ms Ns _
     (elimination_scoped fit nm wide) mm mi).2
 end Lanoda.Shell

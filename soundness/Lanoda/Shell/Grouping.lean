@@ -21,21 +21,21 @@ theorem declares_known : ∀ {l : List (Nat × Expr)} {d q}, (W.declares us l).c
       exact .inr (by simp [e])
     · exact (declares_known h).imp id fun m => by simp only [List.map_cons, List.mem_cons]; exact .inr m
 
-/-- All facts from the loader about the group that the kernel checks now. `F` and `M` limit the number of the recursors and of the constructors. -/
+/-- All facts from the loader about the group that the kernel checks now. The group has one recursor for each family, so it has
+no nested types. `M` limits the number of the constructors. -/
 structure Cohort (W : World) (s : State) (c : Nat) (us : List Nat) (start : Int) (types pcount : Nat) (number name : Nat → Nat) (type : Nat → Expr) (starts : Nat → Int)
-    (maker : Nat → Nat → Nat) (form : Nat → Nat → Expr) (recursor : Nat → Nat) (params : Nat → List Nat) (shape : Nat → Expr) (F M : Nat) : Prop where
+    (maker : Nat → Nat → Nat) (form : Nat → Nat → Expr) (recursor : Nat → Nat) (params : Nat → List Nat) (shape : Nat → Expr) (M : Nat) : Prop where
   grouped : Grouped s c us start types pcount number name type
   loaded : GroupLoaded s types number name starts maker form
   distinct : ∀ i j, i < j → j < types → name i ≠ name j
   fresh : ∀ j, j < types → W.constants (name j) = none
   apart : ((makerList types number maker form).map Prod.fst).Nodup
   new : ∀ j i, j < types → i < number j → (W.families us name type types).constants (maker j i) = none ∧ maker j i < 2 ^ 64
-  lone : Lone s
   stocked : Stocked s
   current : ∀ j : Nat, j < types → Current s (name j)
   counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)
-  size : F * (M + 1) + M ≤ 65535
-  recursors : s.array "declarationRecursors" (s.scalar "currentDeclaration") ≤ (F : Int)
+  size : types * (M + 1) + M ≤ 65535
+  recursors : s.array "declarationRecursors" (s.scalar "currentDeclaration") ≤ (types : Int)
   makers : MakersLoaded s types number name maker
   sites : RecursorsLoaded s start types (s.array "declarationRecursors" (s.scalar "currentDeclaration"))
   kept : RecursorsKept s start types recursor params shape
@@ -44,8 +44,8 @@ structure Cohort (W : World) (s : State) (c : Nat) (us : List Nat) (start : Int)
   flat : ∀ i, i < types → s.array "recursorSingleton" (recursor i) ≠ 1
 
 /-- Each constant of the declaration is a family, a constructor, or a recursor of the group. -/
-theorem Cohort.member {c start types pcount number name type starts maker form recursor params shape F M}
-    (p : Cohort W s c us start types pcount number name type starts maker form recursor params shape F M) {d : Int}
+theorem Cohort.member {c start types pcount number name type starts maker form recursor params shape M}
+    (p : Cohort W s c us start types pcount number name type starts maker form recursor params shape M) {d : Int}
     (h : s.array "constantJob" d = s.scalar "currentDeclaration") : (∃ j, j < types ∧ d = name j) ∨ (∃ j i, j < types ∧ i < number j ∧ d = maker j i) ∨
       ∃ i, i < types ∧ d = recursor i := by
   by_cases q : s.array "constantStage" d ≤ 2
@@ -53,21 +53,21 @@ theorem Cohort.member {c start types pcount number name type starts maker form r
   · exact .inr (.inr (p.kept.third d h (by omega) (p.last d h)))
 
 /-- The entries for the types of the constructors, when the kernel accepted the group. -/
-theorem group_makers {c start types pcount number name type starts maker form recursor params shape} {F M : Nat} (as : Assembled W) (df : Definitional W)
-    (reg : ∀ V, Assembled V → Regularity V) (f : Filed W s) (p : Cohort W s c us start types pcount number name type starts maker form recursor params shape F M)
+theorem group_makers {c start types pcount number name type starts maker form recursor params shape} {M : Nat} (as : Assembled W) (df : Definitional W)
+    (reg : ∀ V, Assembled V → Regularity V) (f : Filed W s) (p : Cohort W s c us start types pcount number name type starts maker form recursor params shape M)
     (room : s.scalar "walkEpoch" + 2 ^ 32 * s.scalar "fuelLimit" + 2 ^ 60 ≤ 2 ^ 61) {n} :
     Runs program n "check_declaration" [] s fun _ w =>
       Finished (W.group us types number name type maker form recursor params shape) (params 0) w ∧
       ∀ j i, j < types → i < number j → ∃ t, Entry s "constantType" (maker j i) us t ∧ Closes t ∧ Sees (fun _ => none) 0 t (form j i) := by
-  obtain ⟨g, b, one, fresh, apart, new, lone, stocked, current, counts, size, recursors, ml, rl, rk, rv, _, _⟩ := p
-  refine Runs.next ((recursors_theory as df reg f g b (by omega) one fresh apart new lone stocked current counts size recursors ml rl rk).mono fun _ _ h => h)
+  obtain ⟨g, b, one, fresh, apart, new, stocked, current, counts, size, recursors, ml, rl, rk, rv, _, _⟩ := p
+  refine Runs.next ((recursors_theory as df reg f g b (by omega) one fresh apart new stocked current counts size recursors ml rl rk).mono fun _ _ h => h)
     fun ⟨_, _, gt, inc, _, _⟩ => ?_
-  refine (group_accepted as df reg f g b room one fresh apart new lone stocked current counts size recursors ml rl rk rv).mono fun _ _ ⟨_, _, u, ga, fin⟩ => ⟨fin, ?_⟩
+  refine (group_accepted as df reg f g b room one fresh apart new stocked current counts size recursors ml rl rk rv).mono fun _ _ ⟨_, _, u, ga, fin⟩ => ⟨fin, ?_⟩
   obtain ⟨sw, inj, uniq, cons, p, y, x, v, q, r, Ps, l0, Hs, d, large, e', _, e, pr, rd, _⟩ := ga
   obtain ⟨dv, nd, ty, cst, tu, mst, fv⟩ := gt
   have tv : ∀ j, j < types → ∃ l, Judge _ (params 0) [] (typed (type j) (.sort l)) := fun j q => let ⟨l, h⟩ := tu j q; ⟨l, Judge.widen inc h⟩
-  obtain ⟨gx, ax, _⟩ := group_facts dv inj uniq cons fv g b nd cst tv lone current e inc pr rd
-  have cells := group_cells dv inj uniq cons fv g b nd cst tv lone current e inc pr rd
+  obtain ⟨gx, ax, _⟩ := group_facts dv inj uniq cons fv g b nd cst tv current e inc pr rd
+  have cells := group_cells dv inj uniq cons fv g b nd cst tv current e inc pr rd
   intro j i hj hi
   obtain ⟨t', _, en, _⟩ := cells j i hj hi
   obtain ⟨e1, t, h, cl, st⟩ := b.types j i hj hi
@@ -79,9 +79,9 @@ theorem group_makers {c start types pcount number name type starts maker form re
   exact ⟨t, ⟨a, nd, h⟩, cl, st⟩
 
 /-- One turn of the job loop for a group. The new theory is a theory of `Assembled`, and the tables are correct for the next declaration. -/
-theorem group_turn {c start types pcount number name type starts maker form recursor params shape} {F M : Nat} (as : Assembled W) (df : Definitional W)
+theorem group_turn {c start types pcount number name type starts maker form recursor params shape} {M : Nat} (as : Assembled W) (df : Definitional W)
     (reg : ∀ V, Assembled V → Regularity V) (apartness : ∀ V, Assembled V → Separate V (params 0) ∧ Present V (params 0))
-    (f : Filed W s) (p : Cohort W s c us start types pcount number name type starts maker form recursor params shape F M)
+    (f : Filed W s) (p : Cohort W s c us start types pcount number name type starts maker form recursor params shape M)
     (room : s.scalar "walkEpoch" + 2 ^ 32 * s.scalar "fuelLimit" + 2 ^ 60 ≤ 2 ^ 61) {n m a b u u' r w} (e : call program n "check_declaration" [] s = some (a, u))
     (e' : call program m "release" [] u' = some (b, r)) (h : Handover u u' r w) (cost : w.scalar "walkEpoch" + 2 ^ 32 * w.scalar "fuelLimit" ≤ 2 ^ 61) :
     ∃ cs, Eliminators (W.group us types number name type maker form recursor params shape) cs ∧
@@ -91,9 +91,9 @@ theorem group_turn {c start types pcount number name type starts maker form recu
       Filed ((W.group us types number name type maker form recursor params shape).computes (cs.map Case.rule)) w := by
   obtain ⟨fin, entries⟩ := group_makers as df reg f p room _ _ e
   have mem := @p.member
-  obtain ⟨g, bl, one, fresh, apart, new, lone, stocked, current, counts, size, recursors, ml, rl, rk, rv, _, flat⟩ := p
-  obtain ⟨_, big, gt, inc, alike, rst⟩ := recursors_theory as df reg f g bl (by omega) one fresh apart new lone stocked current counts size recursors ml rl rk _ _ e
-  obtain ⟨case, all, rows, el, av⟩ := group_eliminators as df reg apartness f g bl room one fresh apart new lone stocked current counts size recursors ml rl rk rv _ _ e
+  obtain ⟨g, bl, one, fresh, apart, new, stocked, current, counts, size, recursors, ml, rl, rk, rv, _, flat⟩ := p
+  obtain ⟨_, big, gt, inc, alike, rst⟩ := recursors_theory as df reg f g bl (by omega) one fresh apart new stocked current counts size recursors ml rl rk _ _ e
+  obtain ⟨case, all, rows, el, av⟩ := group_eliminators as df reg apartness f g bl room one fresh apart new stocked current counts size recursors ml rl rk rv _ _ e
   refine ⟨_, el, av, gt.definitional.computes fun q mq => ?_, big.trans smaller_computes, ?_⟩
   · obtain ⟨x, hx, rfl⟩ := List.mem_map.1 mq
     exact (el.good x hx).even

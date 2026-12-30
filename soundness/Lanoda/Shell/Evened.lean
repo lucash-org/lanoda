@@ -147,7 +147,7 @@ theorem group_evenly {V : World} (sub : ∀ m ∈ us, m ∈ vs) {c start types p
     (sep : Separate V vs) (pre : Present V vs) (one : ∀ i j, i < types → j < types → name i = name j → i = j)
     (quiet : ∀ j, j < types → Inert V (name j) ∧ Unspoken V (name j))
     (g : Grouped s c us start types pcount number name type) (b : GroupLoaded s types number name starts maker form)
-    (lone : Lone s) (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
+    (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
     (rk : RecursorsKept s start types recursor params shape) (rv : RulesKept s types recursor) (ev : params 0 = vs) (alike : ∀ i, i < types → params i = params 0)
     (rst : ∀ i, i < types → V.constants (recursor i) = some ⟨params 0, shape i, none⟩)
     (e : Begun us s u)
@@ -167,15 +167,15 @@ theorem group_evenly {V : World} (sub : ∀ m ∈ us, m ∈ vs) {c start types p
       ∃ np As Is Cs es, Grounded V vs (recursor i0) (maker j i) (name j) np (vs.map .param) (us.map .param) As Is Cs es left ∧ Sized s (recursor i0) i As.length Is.length Cs.length ∧
         Rightly V s ⟨vs, left, value, kind⟩ As Cs ∧ Passable V ⟨vs, left, value, kind⟩ (name j) np (us.map .param) As Cs es (types = 1 ∧ number j = 1) := by
   intro j i hj hi
-  obtain ⟨len, pl⟩ := recursor_places gt inj uniq cons g b lone current rk e sub eT pr rd gc ov
+  obtain ⟨len, pl⟩ := recursor_places gt inj uniq cons g b current rk e sub eT pr rd gc ov
   subst eT
   have gt' := gt
   obtain ⟨dv, nd, ty, cst, tu, mst, fv⟩ := gt'
   have tv : ∀ j, j < types → ∃ l, Judge V vs [] (typed (type j) (.sort l)) := fun j q => let ⟨l, h⟩ := tu j q; ⟨l, Judge.widen sub h⟩
   have sw := dv.founded.tight
   have lw := dv.founded.lawful vs
-  obtain ⟨gx, ax, dx, pl', o, fams⟩ := group_facts dv inj uniq cons fv g b nd cst tv lone current e sub pr rd
-  have cells := group_cells dv inj uniq cons fv g b nd cst tv lone current e sub pr rd
+  obtain ⟨gx, ax, dx, pl', o, fams⟩ := group_facts dv inj uniq cons fv g b nd cst tv current e sub pr rd
+  have cells := group_cells dv inj uniq cons fv g b nd cst tv current e sub pr rd
   obtain ⟨z1, z2, z3, Ms, Ns, singleton, fit, tm, _, done⟩ := rm.made
   have w2 := tm.motives.first.trans tm.motives.second
   have w3 := w2.trans tm.third
@@ -192,8 +192,8 @@ theorem group_evenly {V : World} (sub : ∀ m ∈ us, m ∈ vs) {c start types p
     rw [e2, pl.arrays r rr _ (by decide) (by decide), ← ev, ← alike i hi]
     exact en.names.grow (pl.grow r rr)
   have sc := elimination_scoped (vs := vs) fit nr (fun _ h => h)
-  obtain ⟨_, all, eh, drivenAny, _, makes⟩ := group_driven dv inj uniq cons fv g b nd ty cst tv mst rk.stated lone stocked current e sub rfl pr rd gc ov z1 z2 Ms _ sc tm.motives
-  obtain ⟨⟨S, G, laid⟩, _⟩ := group_types dv inj uniq cons fv g b nd ty cst tv mst rk.stated lone stocked current e sub rfl pr rd gc ov z1 z2 Ms Ns _ sc tm.motives tm.minors
+  obtain ⟨_, all, eh, drivenAny, _, makes⟩ := group_driven dv inj uniq cons fv g b nd ty cst tv mst rk.stated stocked current e sub rfl pr rd gc ov z1 z2 Ms _ sc tm.motives
+  obtain ⟨⟨S, G, laid⟩, _⟩ := group_types dv inj uniq cons fv g b nd ty cst tv mst rk.stated stocked current e sub rfl pr rd gc ov z1 z2 Ms Ns _ sc tm.motives tm.minors
   subst eh
   have st := laid.standing sw
   have wide1 : ∃ S G, Laid V vs (Ns.reverse ++ (Ps ++ Ms).reverse) S G := ⟨S, G, by simpa using laid⟩
@@ -570,7 +570,7 @@ theorem group_rows {V : World} (sub : ∀ m ∈ us, m ∈ vs) {c start types pco
     (sep : Separate V vs) (pre : Present V vs) (one : ∀ i j, i < types → j < types → name i = name j → i = j)
     (quiet : ∀ j, j < types → Inert V (name j) ∧ Unspoken V (name j))
     (g : Grouped s c us start types pcount number name type) (b : GroupLoaded s types number name starts maker form)
-    (lone : Lone s) (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
+    (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
     (rk : RecursorsKept s start types recursor params shape) (rv : RulesKept s types recursor) (ev : params 0 = vs) (alike : ∀ i, i < types → params i = params 0)
     (rst : ∀ i, i < types → V.constants (recursor i) = some ⟨params 0, shape i, none⟩)
     (e : Begun us s u)
@@ -582,12 +582,12 @@ theorem group_rows {V : World} (sub : ∀ m ∈ us, m ∈ vs) {c start types pco
     (rm : RecursorsMade T T r (u.scalar "stackTop") Ps Hs l0 large (r.array "constantLevels" (r.array "recursorName" 0)) vs number e') :
     ∀ i0, i0 < types → ∃ j, j < types ∧ r.array "recursorName" j = recursor i0 ∧ s.array "recursorRuleCount" (recursor i0) = number j := by
   intro i0 hi0
-  obtain ⟨len, pl⟩ := recursor_places gt inj uniq cons g b lone current rk e sub eT pr rd gc ov
+  obtain ⟨len, pl⟩ := recursor_places gt inj uniq cons g b current rk e sub eT pr rd gc ov
   subst eT
   have gt' := gt
   obtain ⟨dv, nd, ty, cst, tu, mst, fv⟩ := gt'
   have tv : ∀ j, j < types → ∃ l, Judge V vs [] (typed (type j) (.sort l)) := fun j q => let ⟨l, h⟩ := tu j q; ⟨l, Judge.widen sub h⟩
-  obtain ⟨_, _, _, _, o, _⟩ := group_facts dv inj uniq cons fv g b nd cst tv lone current e sub pr rd
+  obtain ⟨_, _, _, _, o, _⟩ := group_facts dv inj uniq cons fv g b nd cst tv current e sub pr rd
   obtain ⟨z1, z2, z3, Ms, Ns, singleton, fit, tm, _, done⟩ := rm.made
   have w2 := tm.motives.first.trans tm.motives.second
   have a2 := pl.arrays z2 w2
@@ -601,7 +601,7 @@ theorem group_rows {V : World} (sub : ∀ m ∈ us, m ∈ vs) {c start types pco
     rw [e2, pl.arrays r rr _ (by decide) (by decide), ← ev, ← alike i hi]
     exact en.names.grow (pl.grow r rr)
   have sc := elimination_scoped (vs := vs) fit nr (fun _ h => h)
-  obtain ⟨_, all, eh, drivenAny, _, makes⟩ := group_driven dv inj uniq cons fv g b nd ty cst tv mst rk.stated lone stocked current e sub rfl pr rd gc ov z1 z2 Ms _ sc tm.motives
+  obtain ⟨_, all, eh, drivenAny, _, makes⟩ := group_driven dv inj uniq cons fv g b nd ty cst tv mst rk.stated stocked current e sub rfl pr rd gc ov z1 z2 Ms _ sc tm.motives
   subst eh
   obtain ⟨j, hj, e1⟩ := pl.place i0 hi0
   have q := List.getElem?_eq_getElem (l := headsOf (p.array "groupNames") (us.map .param) Ps types) (i := j) (by rw [headsOf_length]; exact hj)
@@ -621,18 +621,18 @@ def RuleOf (V : World) (us vs : List Nat) (s : State) (q k : Nat) (i : Nat) (rul
     Sees (fun _ => none) 0 val rule.right ∧ rule.params = vs ∧
     ∃ built, Sees (fun _ => none) 0 (ruleValue Ts Fs cs P M) built ∧ Judge V vs [] (same built rule.right rule.type)
 
-/-- When the kernel accepts a group whose earlier families have no parameters, each constructor has a correct rule, and the theory with all these rules is correct. -/
+/-- When the kernel accepts a group without nested types, each constructor has a correct rule, and the theory with all these rules is correct. -/
 theorem group_computes (as : Assembled W) (df : Definitional W) (reg : ∀ V, Assembled V → Regularity V)
-    {c start types pcount number name type starts maker form recursor params shape} {F M : Nat}
+    {c start types pcount number name type starts maker form recursor params shape} {M : Nat}
     (apartness : ∀ V, Assembled V → Separate V (params 0) ∧ Present V (params 0))
     (f : Filed W s) (g : Grouped s c us start types pcount number name type) (b : GroupLoaded s types number name starts maker form)
     (room : s.scalar "walkEpoch" + 2 ^ 32 * s.scalar "fuelLimit" + 2 ^ 60 ≤ 2 ^ 61)
     (one : ∀ i j, i < j → j < types → name i ≠ name j) (fresh : ∀ j, j < types → W.constants (name j) = none)
     (apart : ((makerList types number maker form).map Prod.fst).Nodup)
     (new : ∀ j i, j < types → i < number j → (W.families us name type types).constants (maker j i) = none ∧ maker j i < 2 ^ 64)
-    (lone : Lone s) (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
-    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : F * (M + 1) + M ≤ 65535)
-    (recursors : s.array "declarationRecursors" (s.scalar "currentDeclaration") ≤ (F : Int)) (ml : MakersLoaded s types number name maker)
+    (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
+    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : types * (M + 1) + M ≤ 65535)
+    (recursors : s.array "declarationRecursors" (s.scalar "currentDeclaration") ≤ (types : Int)) (ml : MakersLoaded s types number name maker)
     (rl : RecursorsLoaded s start types (s.array "declarationRecursors" (s.scalar "currentDeclaration")))
     (rk : RecursorsKept s start types recursor params shape) (rv : RulesKept s types recursor) {n} :
     let V := W.group us types number name type maker form recursor params shape
@@ -645,9 +645,9 @@ theorem group_computes (as : Assembled W) (df : Definitional W) (reg : ∀ V, As
           Passable V (rule j i) (name j) np (us.map .param) As Cs es (types = 1 ∧ number j = 1)) ∧
       Definitional (V.computes ((List.range types).flatMap fun j => (List.range (number j)).map (rule j))) := by
   intro V
-  refine Runs.next ((recursors_theory as df reg f g b (by omega) one fresh apart new lone stocked current counts size recursors ml rl rk).mono fun _ _ h => h)
+  refine Runs.next ((recursors_theory as df reg f g b (by omega) one fresh apart new stocked current counts size recursors ml rl rk).mono fun _ _ h => h)
     fun ⟨av, _, gt, inc, alike, rst⟩ => ?_
-  refine (group_accepted as df reg f g b room one fresh apart new lone stocked current counts size recursors ml rl rk rv).mono fun _ _ ⟨_, _, u, ga, _⟩ => ?_
+  refine (group_accepted as df reg f g b room one fresh apart new stocked current counts size recursors ml rl rk rv).mono fun _ _ ⟨_, _, u, ga, _⟩ => ?_
   obtain ⟨sw, inj, uniq, cons, p, y, x, v, q, r, Ps, l0, Hs, d, large, e', _, e, pr, rd, gc, ov, la, rm⟩ := ga
   obtain ⟨sep, pre⟩ := apartness V av
   have quiet : ∀ j, j < types → Inert V (name j) ∧ Unspoken V (name j) := fun j lt =>
@@ -657,7 +657,7 @@ theorem group_computes (as : Assembled W) (df : Definitional W) (reg : ∀ V, As
     · exact absurd h (one i j lt hj)
     · rfl
     · exact absurd h.symm (one j i lt hi)
-  have all := group_evenly (V := V) inc gt inj uniq cons sep pre distinct quiet g b lone stocked current rk rv rfl alike rst e rfl pr rd gc ov rm la
+  have all := group_evenly (V := V) inc gt inj uniq cons sep pre distinct quiet g b stocked current rk rv rfl alike rst e rfl pr rd gc ov rm la
   have each : ∀ j, ∃ ρ : Nat → Rule, ∀ i, j < types → i < number j → Evenly V (ρ i) ∧
       ∃ i0, i0 < types ∧ RuleOf V us (params 0) s (recursor i0) (maker j i) i (ρ i) ∧
         (r.array "recursorName" j = recursor i0 ∧ Row s (recursor i0) (maker j i) i (number j)) ∧
@@ -674,7 +674,7 @@ theorem group_computes (as : Assembled W) (df : Definitional W) (reg : ∀ V, As
       exact ⟨_, fun _ _ => ⟨ev, i0, hi0, ⟨Ts, Fs, ws, _, cs, P, M, val, hv, sl, sv, rfl, bt⟩, gr⟩⟩
     · exact ⟨⟨[], .bvar 0, .bvar 0, .bvar 0⟩, fun a b => absurd ⟨a, b⟩ h⟩
   obtain ⟨ρ, each⟩ := Classical.axiomOfChoice each
-  refine ⟨ρ, fun j => r.array "recursorName" j, group_rows (V := V) inc gt inj uniq cons sep pre distinct quiet g b lone stocked current rk rv rfl alike rst e rfl pr rd gc ov rm,
+  refine ⟨ρ, fun j => r.array "recursorName" j, group_rows (V := V) inc gt inj uniq cons sep pre distinct quiet g b stocked current rk rv rfl alike rst e rfl pr rd gc ov rm,
     fun j i hj hi => each j i hj hi, Definitional.computes gt.definitional fun r m => ?_⟩
   obtain ⟨j, hj, m⟩ := List.mem_flatMap.1 m
   obtain ⟨i, hi, rfl⟩ := List.mem_map.1 m

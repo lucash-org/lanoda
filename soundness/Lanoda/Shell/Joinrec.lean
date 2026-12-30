@@ -30,7 +30,7 @@ def choicePart : Stmt := firstPart (dropParts 9 f_check_recursors.body)
 theorem choice_part {n base z0 s Ps ns names} {large : Int} {f : Frame} (o : Opened R0 base z0 0 Ps s) (nm : Names s names ns)
     (enter : NamesFit s large names → Inv R (activated s large names) ∧ Defines R (activated s large names))
     (fl : f "large" = large) (fn : f "names" = names) :
-    Wp program n choicePart f s fun r g x => r = .next ∧ g = f ∧ NamesFit s large names ∧ Since s x ∧ Defines R x ∧ cost x ≤ cost s ∧
+    Wp program n choicePart f s fun r g x => r = .next ∧ g = f ∧ NamesFit s large names ∧ (Since s x ∧ x.scalar "currentStage" = s.scalar "currentStage") ∧ Defines R x ∧ cost x ≤ cost s ∧
       Den x (x.scalar "eliminationLevel") (eliminationOf large ns) ∧ ∃ z, Opened R base z 0 Ps x := by
   have w := o.went.inv
   simp [choicePart, firstPart, dropParts, f_check_recursors, binary, truth, fl, fn]
@@ -52,7 +52,7 @@ theorem choice_part {n base z0 s Ps ns names} {large : Int} {f : Frame} (o : Ope
     refine level_step w1 fun u cu du => ?_
     have o2 := o1.later cu.1 (Int.le_refl _) cu.2
     obtain ⟨a1, a2, a3, a4⟩ := o2.assign (d1.went cu.1) (u.scalar "result") (x := "eliminationLevel") (by decide)
-    refine ⟨fit, s1.trans (cu.1.since.trans a1), a2, by rw [a3, ← c1]; exact cu.1.cost, ?_, _, a4⟩
+    refine ⟨fit, ⟨s1.trans (cu.1.since.trans a1), by simpa using cu.1.scalars "currentStage" (by decide)⟩, a2, by rw [a3, ← c1]; exact cu.1.cost, ?_, _, a4⟩
     simpa [eliminationOf] using a1.grow.level _ _ du
   · intro ef
     have fit : NamesFit s large names := by simp only [NamesFit, if_neg e]; exact ef
@@ -74,6 +74,7 @@ structure MotivesMade (R : Setting) (s z1 z2 : State) (base : Int) (Hs : List (I
   few : (Ps ++ Ms).length ≤ 65535
   defines : Defines R z2
   cheap : cost z2 ≤ 2 ^ 61
+  stage : z2.scalar "currentStage" = s.scalar "currentStage"
 
 /-- When the flag `singleton` is 1, the group has one family. This family is a proposition with one constructor, and the constructor has no fields. -/
 def SingletonFit (z : State) (Hs : List (Int × Term)) (l0 : Level) (singleton : Int) : Prop :=
@@ -151,7 +152,7 @@ theorem check_recursors_front {n base z0 s Ps Hs ns r names l0} {large : Int} {Q
     intros
     iterate 7 (refine wp_at rfl ?_; simp)
     refine wp_at (k := 9) (a := choicePart) rfl ((choice_part (names := names) (large := large) o nm enter (by simp) (by simp)).mono ?_)
-    rintro _ _ a ⟨rfl, rfl, fit, sa, da, ca, la, za, oa⟩
+    rintro _ _ a ⟨rfl, rfl, fit, ⟨sa, stage⟩, da, ca, la, za, oa⟩
     refine ⟨rfl, ?_⟩
     have os := o.went.inv.core
     have na : Names a names ns := nm.grow sa.grow
@@ -196,7 +197,13 @@ theorem check_recursors_front {n base z0 s Ps Hs ns r names l0} {large : Int} {Q
       show set x.scalar "minorBase" (x.scalar "stackTop") "motiveBase" = _
       rw [set_other _ (show "motiveBase" ≠ "minorBase" by decide), ox.went.scalars _ (by decide), lavish_other (by decide)]
       simpa using tb, by
-      rw [lavish_other (by decide)]; simpa using tx, fx, q2.lavish, by omega⟩
+      rw [lavish_other (by decide)]; simpa using tx, fx, q2.lavish, by omega, by
+      rw [lavish_other (by decide)]
+      show set x.scalar "minorBase" (x.scalar "stackTop") "currentStage" = _
+      rw [set_other _ (show "currentStage" ≠ "minorBase" by decide), ox.went.scalars _ (by decide), lavish_other (by decide)]
+      show set b.scalar "motiveBase" (b.scalar "stackTop") "currentStage" = _
+      rw [set_other _ (show "currentStage" ≠ "motiveBase" by decide), cb.1.scalars _ (by decide)]
+      exact stage⟩
     obtain ⟨rs, gs⟩ := makers _ _ Ms mm
     have pb2 := (sb.scalars "parameterBase" (by decide) (by decide)).trans pb
     refine wp_at (k := 14) rfl ?_

@@ -43,19 +43,19 @@ structure CaseOf (V : World) (us ps : List Nat) (s : State) (types : Nat) (numbe
   value : Rightly V s x.rule x.shared x.fields
   passable : Passable V x.rule x.family x.parameters (x.levels.map .param) x.shared x.fields x.places (types = 1 ∧ number j = 1)
 
-/-- When the kernel accepts a group whose earlier families have no parameters, its computation rules satisfy `Eliminators`. Thus the theory with
+/-- When the kernel accepts a group without nested types, its computation rules satisfy `Eliminators`. Thus the theory with
 the rules is a theory of `Assembled`. -/
 theorem group_eliminators (as : Assembled W) (df : Definitional W) (reg : ∀ V, Assembled V → Regularity V)
-    {c start types pcount number name type starts maker form recursor params shape} {F M : Nat}
+    {c start types pcount number name type starts maker form recursor params shape} {M : Nat}
     (apartness : ∀ V, Assembled V → Separate V (params 0) ∧ Present V (params 0))
     (f : Filed W s) (g : Grouped s c us start types pcount number name type) (b : GroupLoaded s types number name starts maker form)
     (room : s.scalar "walkEpoch" + 2 ^ 32 * s.scalar "fuelLimit" + 2 ^ 60 ≤ 2 ^ 61)
     (one : ∀ i j, i < j → j < types → name i ≠ name j) (fresh : ∀ j, j < types → W.constants (name j) = none)
     (apart : ((makerList types number maker form).map Prod.fst).Nodup)
     (new : ∀ j i, j < types → i < number j → (W.families us name type types).constants (maker j i) = none ∧ maker j i < 2 ^ 64)
-    (lone : Lone s) (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
-    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : F * (M + 1) + M ≤ 65535)
-    (recursors : s.array "declarationRecursors" (s.scalar "currentDeclaration") ≤ (F : Int)) (ml : MakersLoaded s types number name maker)
+    (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
+    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : types * (M + 1) + M ≤ 65535)
+    (recursors : s.array "declarationRecursors" (s.scalar "currentDeclaration") ≤ (types : Int)) (ml : MakersLoaded s types number name maker)
     (rl : RecursorsLoaded s start types (s.array "declarationRecursors" (s.scalar "currentDeclaration")))
     (rk : RecursorsKept s start types recursor params shape) (rv : RulesKept s types recursor) {n} :
     let V := W.group us types number name type maker form recursor params shape
@@ -64,10 +64,10 @@ theorem group_eliminators (as : Assembled W) (df : Definitional W) (reg : ∀ V,
       let cs := (List.range types).flatMap fun j => (List.range (number j)).map (case j)
       Eliminators V cs ∧ Assembled (V.computes (cs.map Case.rule)) := by
   intro V
-  refine Runs.next ((recursors_theory as df reg f g b (by omega) one fresh apart new lone stocked current counts size recursors ml rl rk).mono fun _ _ h => h)
+  refine Runs.next ((recursors_theory as df reg f g b (by omega) one fresh apart new stocked current counts size recursors ml rl rk).mono fun _ _ h => h)
     fun ⟨av, big, gt, _, _, _⟩ => ?_
-  refine Runs.next ((fields_sound as df reg f g b (by omega) one fresh lone stocked current counts size recursors).mono fun _ _ h => h) fun strict => ?_
-  refine (group_computes as df reg apartness f g b room one fresh apart new lone stocked current counts size recursors ml rl rk rv).mono fun _ _ ⟨rule, owner, rows, all, _⟩ => ?_
+  refine Runs.next ((fields_sound as df reg f g b (by omega) one fresh stocked current counts size recursors).mono fun _ _ h => h) fun strict => ?_
+  refine (group_computes as df reg apartness f g b room one fresh apart new stocked current counts size recursors ml rl rk rv).mono fun _ _ ⟨rule, owner, rows, all, _⟩ => ?_
   have each : ∀ j i, j < types → i < number j → ∃ x, CaseOf V us (params 0) s types number recursor maker name j i x ∧ owner j = x.recursor := by
     intro j i hj hi
     obtain ⟨ev, i0, hi0, ro, ow, np, As, Is, Cs, es, gr, sz, va, pa⟩ := all j i hj hi

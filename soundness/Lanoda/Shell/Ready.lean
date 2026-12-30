@@ -1,6 +1,6 @@
 import Lanoda.Shell.Gate
-/-! The first conditions of `check_recursors`: the universe of the motives, the types of the families, and the fields of the constructors. Each earlier family
-has no parameters. -/
+/-! The first conditions of `check_recursors`: the universe of the motives, the types of the families, and the fields of the constructors. The group
+has no nested types. -/
 namespace Lanoda.Shell
 open Kernel Lanoda.Full Lanoda.Full.Form
 variable {W : World} {us vs : List Nat} {s u : State}
@@ -182,7 +182,7 @@ theorem group_ready {V : World} {vs : List Nat}
     (fv : Drafted V s) (g : Grouped s c us start types pcount number name type) (b : GroupLoaded s types number name starts maker form) (nd : us.Nodup)
     (ty : ∀ j : Nat, j < types → s.array "constantLevels" (name j) = s.array "constantLevels" c)
     (cst : ∀ j, j < types → V.constants (name j) = some ⟨us, type j, none⟩) (tv : ∀ j, j < types → ∃ l, Judge V vs [] (typed (type j) (.sort l)))
-    (lone : Lone s) (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j)) (e : Begun us s u) (sub : ∀ m ∈ us, m ∈ vs)
+    (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j)) (e : Begun us s u) (sub : ∀ m ∈ us, m ∈ vs)
     (wide : ∀ (i : Nat) ns, i < types → Names s (s.array "constantLevels" (s.array "constructorList" (start + types + i))) ns → ∀ m ∈ ns, m ∈ vs)
     {T : Typing (plainSetting V vs)} (eT : T = typing dv.founded.tight inj uniq cons (plainSetting V vs) (plain_meant V vs))
     (K : Limits (plainSetting V vs) (Limited V vs)) (hf : ∀ m, TotalSpec (plainSetting V vs) "reduce_full" [] m) (he : ∀ m, EqualSpec T m)
@@ -194,15 +194,15 @@ theorem group_ready {V : World} {vs : List Nat}
       (NamesFit r large (r.array "constantLevels" (r.array "recursorName" 0)) →
         (plainSetting V vs).good (activated r large (r.array "constantLevels" (r.array "recursorName" 0)))) ∧
       (∀ z, Since r z → ∀ h ∈ Hs, ∃ ls us ns t count, h.2 = applied (.const h.1 ls) us ∧ FamilySite (Limited V vs) z Ps.length h.1 ls us ns t count) ∧
-      ∀ z L, Since r z → Defines (plainSetting V vs) z → cost z ≤ 2 ^ 61 → Ps.length ≤ L →
+      ∀ z L, Since r z → 2 ≤ z.scalar "currentStage" → Defines (plainSetting V vs) z → cost z ≤ 2 ^ 61 → Ps.length ≤ L →
         (∀ m, ReopenSpec T (Limited V vs) (u.scalar "stackTop") z Hs m) ∧
         ∀ h ∈ Hs, ∃ ls us ks number count, GroupSite T (Limited V vs) z Hs L h ls us ks number count := by
   subst eT
   have sw := dv.founded.tight
   have lw := dv.founded.lawful vs
-  obtain ⟨gx, ax, dx, pl, o, fams⟩ := group_facts dv inj uniq cons fv g b nd cst tv lone current e sub pr rd
-  have cells := group_cells dv inj uniq cons fv g b nd cst tv lone current e sub pr rd
-  have eh := gc.fields.history.none o.lone o.own
+  obtain ⟨gx, ax, dx, pl, o, fams⟩ := group_facts dv inj uniq cons fv g b nd cst tv current e sub pr rd
+  have cells := group_cells dv inj uniq cons fv g b nd cst tv current e sub pr rd
+  have eh := gc.fields.history.none (by rw [headsOf_length]; exact gc.few)
   subst eh
   have bq := gc.beyond
   have br : Beyond [] [] q r := (beyond_rich q).trans ov.went.beyond
@@ -229,7 +229,7 @@ theorem group_ready {V : World} {vs : List Nat}
   have nr : Names r (r.array "constantLevels" (r.array "recursorName" 0)) ns := by
     rw [rn, aq rr _ (by decide) (by decide)]
     exact nm.grow (gz rr)
-  refine ⟨ns, nr, wide i ns hi nm, by rw [headsOf_length]; exact b.total, fun fit => Plain.activated ov.went.inv.good nr fit (wide i ns hi nm), fun z w h m => ?_, fun z2 L w dz2 cz le1 => ?_⟩
+  refine ⟨ns, nr, wide i ns hi nm, by rw [headsOf_length]; exact b.total, fun fit => Plain.activated ov.went.inv.good nr fit (wide i ns hi nm), fun z w h m => ?_, fun z2 L w stage dz2 cz le1 => ?_⟩
   · obtain ⟨j, lt, rfl⟩ := shape h m
     obtain ⟨t, P, h, st, mt, sh, fr⟩ := fams j lt
     have kd := (b.family j lt).1
@@ -248,16 +248,12 @@ theorem group_ready {V : World} {vs : List Nat}
       have := s0.limited sw
       rw [List.length_reverse] at this
       exact this.mono le
-  · have lz : Lone z2 := fun d k => by
-      rw [aq w _ (by decide) (by decide)] at k
-      rw [aq w _ (by decide) (by decide), dz w, aq w _ (by decide) (by decide)]
-      exact lone d k
-    have kz : Stocked z2 := stocked.same fun a m => aq w a (by revert a; decide) (by revert a; decide)
+  · have kz : Stocked z2 := stocked.same fun a m => aq w a (by revert a; decide) (by revert a; decide)
     have hz : Heads z2 (headsOf (p.array "groupNames") (us.map .param) Ps types) := (gc.heads.since sr).since w
     have pb : z2.scalar "parameterBase" = u.scalar "stackTop" := by
       rw [w.scalars _ (by decide) (by decide), sr.scalars _ (by decide) (by decide), bq.scalars _ (by decide) (by decide), rd.beyond.scalars _ (by decide) (by simp),
         rd.before.scalars _ (by decide) (by decide), pr.base]
-    refine ⟨fun m => reopen_lone K hf he lz dz2 hz pb cz, fun h m => ?_⟩
+    refine ⟨fun m => reopen_guarded K hf he stage dz2 hz pb cz, fun h m => ?_⟩
     obtain ⟨j, lt, rfl⟩ := shape h m
     obtain ⟨t, P, h, st, mt, sh, fr⟩ := fams j lt
     have mk := b.makers j lt

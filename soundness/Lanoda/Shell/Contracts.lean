@@ -108,19 +108,19 @@ theorem Basis.regularity (h : Basis W) (as : Assembled W) : Regularity W := ⟨h
 theorem file_sound_basis (basis : ∀ W, Assembled W → Basis W) {W s w} (f : Filed bare s) (p : Passes bare s W w) : WellTyped W :=
   whole_file_sound (fun V as => (basis V as).regularity as) f p
 
-/-- When the kernel accepts a group whose earlier families have no parameters, the theory with the new rules is correct. In this theory, a recursor of the group with a
+/-- When the kernel accepts a group without nested types, the theory with the new rules is correct. In this theory, a recursor of the group with a
 constructor of its family is equal to its reduct. The reduct starts with the value of the rule in the file. -/
 theorem group_contracts (as : Assembled W) (df : Definitional W) (reg : ∀ V, Assembled V → Regularity V)
-    {c start types pcount number name type starts maker form recursor params shape} {F M : Nat}
+    {c start types pcount number name type starts maker form recursor params shape} {M : Nat}
     (apartness : ∀ V, Assembled V → Separate V (params 0) ∧ Present V (params 0))
     (f : Filed W s) (g : Grouped s c us start types pcount number name type) (b : GroupLoaded s types number name starts maker form)
     (room : s.scalar "walkEpoch" + 2 ^ 32 * s.scalar "fuelLimit" + 2 ^ 60 ≤ 2 ^ 61)
     (one : ∀ i j, i < j → j < types → name i ≠ name j) (fresh : ∀ j, j < types → W.constants (name j) = none)
     (apart : ((makerList types number maker form).map Prod.fst).Nodup)
     (new : ∀ j i, j < types → i < number j → (W.families us name type types).constants (maker j i) = none ∧ maker j i < 2 ^ 64)
-    (lone : Lone s) (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
-    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : F * (M + 1) + M ≤ 65535)
-    (recursors : s.array "declarationRecursors" (s.scalar "currentDeclaration") ≤ (F : Int)) (ml : MakersLoaded s types number name maker)
+    (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
+    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : types * (M + 1) + M ≤ 65535)
+    (recursors : s.array "declarationRecursors" (s.scalar "currentDeclaration") ≤ (types : Int)) (ml : MakersLoaded s types number name maker)
     (rl : RecursorsLoaded s start types (s.array "declarationRecursors" (s.scalar "currentDeclaration")))
     (rk : RecursorsKept s start types recursor params shape) (rv : RulesKept s types recursor) {n} :
     let V := W.group us types number name type maker form recursor params shape
@@ -129,9 +129,9 @@ theorem group_contracts (as : Assembled W) (df : Definitional W) (reg : ∀ V, A
       Definitional U ∧ ∀ j i, j < types → i < number j → ∃ i0, i0 < types ∧ RuleOf V us (params 0) s (recursor i0) (maker j i) i (rule j i) ∧
         ∃ N n m, Sized s (recursor i0) i N n m ∧ Contracts U (recursor i0) (maker j i) (params 0) us N n m (rule j i).right := by
   intro V
-  refine Runs.next ((recursors_theory as df reg f g b (by omega) one fresh apart new lone stocked current counts size recursors ml rl rk).mono fun _ _ h => h)
+  refine Runs.next ((recursors_theory as df reg f g b (by omega) one fresh apart new stocked current counts size recursors ml rl rk).mono fun _ _ h => h)
     fun ⟨av, _, gt, inc, alike, rst⟩ => ?_
-  refine (group_computes as df reg apartness f g b room one fresh apart new lone stocked current counts size recursors ml rl rk rv).mono fun _ _ ⟨rule, _, _, all, du⟩ => ?_
+  refine (group_computes as df reg apartness f g b room one fresh apart new stocked current counts size recursors ml rl rk rv).mono fun _ _ ⟨rule, _, _, all, du⟩ => ?_
   refine ⟨rule, du, fun j i hj hi => ?_⟩
   obtain ⟨_, i0, hi0, ro, _, np, As, Is, Cs, es, gr, sz, _⟩ := all j i hj hi
   have inert : Inert (V.computes ((List.range types).flatMap fun j => (List.range (number j)).map (rule j))) (name j) := by

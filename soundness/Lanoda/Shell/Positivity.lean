@@ -1,5 +1,5 @@
 import Lanoda.Shell.Occurrence
-/-! `check_declaration` accepts only constructors with strictly positive fields and small universes, when each earlier family has no parameters. -/
+/-! `check_declaration` accepts only constructors with strictly positive fields and small universes. The group has no nested types. -/
 namespace Lanoda.Shell
 open Kernel Lanoda.Full Lanoda.Full.Form
 variable {W : World} {us : List Nat} {s u : State}
@@ -45,9 +45,9 @@ theorem stripped_shared {T : Typing R} (sw : Sealed W) (lw : Lawful W us) {t P a
     (l : Like a (t.instLevels (assign ps (ps.map .param)))) (st : Strip a (locals 0 Ps).reverse m0) : Shared W us Ps.reverse m0 :=
   r.like sw lw (stripped m (by rwa [own_levels] at l) st)
 
-theorem OwnTable.cell (lw : Lawful W us) (o : OwnTable W us ps z Ps names name types) (k : Stocked z) {t P l0 c} {F : Nat}
+theorem OwnTable.cell (lw : Lawful W us) (o : OwnTable W us ps z Ps names name types) (k : Stocked z) {t P l0 c}
     (en : Entry z "constantType" c ps t) (m : Matches (typing sw inj uniq cons R e) t Ps P) (r : Shared W us Ps.reverse P) :
-    CellSite (typing sw inj uniq cons R e) (Limited W us) z Ps.length l0 F (headsOf names (ps.map .param) Ps types) c (ps.map .param) (locals 0 Ps) ps t where
+    CellSite (typing sw inj uniq cons R e) (Limited W us) z Ps.length l0 types (headsOf names (ps.map .param) Ps types) c (ps.map .param) (locals 0 Ps) ps t where
   entry := en
   ready a m0 l st := by
     have h := stripped_shared sw lw m r l st
@@ -55,8 +55,8 @@ theorem OwnTable.cell (lw : Lawful W us) (o : OwnTable W us ps z Ps names name t
     rw [List.length_reverse] at q
     obtain ⟨S, G, x, X, f, v, _⟩ := h
     exact ⟨⟨S, G, f.standing sw, ⟨x, v⟩, fun q => absurd rfl q⟩, q, Nat.le_zero.1 v.bound⟩
-  field a m0 l st Fs D b Hs' Is n h _ po := by
-    rw [h.none o.lone]
+  field a m0 l st Fs D b Hs' Is n h few po := by
+    rw [h.none (by rw [headsOf_length]; exact few)]
     have h1 := (stripped_shared sw lw m r l st).fielded sw h
     obtain ⟨S, G, x, X, f, v, t⟩ := h1
     cases v with
@@ -65,8 +65,8 @@ theorem OwnTable.cell (lw : Lawful W us) (o : OwnTable W us ps z Ps names name t
       have h2 : Shared W us (Ps ++ Fs).reverse D := ⟨S, G, _, _, f, sD, hD⟩
       have h3 := h2.positive sw e (Is := Is) (m := n) (by simpa [Nat.add_comm] using po)
       exact o.sound k (Xs := Is.reverse ++ Fs.reverse) (by simpa using h3)
-  result a m0 l st Fs n Hs' h _ := by
-    rw [h.none o.lone]
+  result a m0 l st Fs n Hs' h few := by
+    rw [h.none (by rw [headsOf_length]; exact few)]
     exact o.sound k (Xs := Fs.reverse) (by simpa using (stripped_shared sw lw m r l st).fielded sw h)
 
 theorem OwnTable.row (lw : Lawful W us) (o : OwnTable W us ps z Ps names name types) (k : Stocked z) {t P j ks number} (lt : j < types)
@@ -94,30 +94,35 @@ theorem applied_const {c d : Int} {ls ms} : ∀ {vs ws : List Term}, applied (.c
     exact ⟨rfl, by rw [b]⟩
 
 /-- The history has the check of each constructor. -/
-theorem Expanded.all {T : Typing R} {L l0 Hs0 Hs k i d} (l : Lone z) (own : ∀ h ∈ Hs0, Current z h.1) (h : Expanded T z L types l0 Hs0 Hs k i d) :
+theorem Expanded.all {T : Typing R} {L l0 Hs0 Hs k i d} (h : Expanded T z L types l0 Hs0 Hs k i d) : Hs.length ≤ Hs0.length →
     ∀ (j i' : Nat) c ls vs, Hs0[j]? = some (c, applied (.const c ls) vs) → (j < k ∧ (i' : Int) < z.array "inductiveConstructorCount" c ∨ j = k ∧ i' < i) →
-      ∃ ns t a m0 Fs m Hs' G,
+      ∃ ns t a m0 Fs m,
         Entry z "constantType" (z.array "constructorList" (z.array "inductiveConstructorStart" c + i')) ns t ∧
         Like a (t.instLevels (assign ns ls)) ∧ Strip a vs.reverse m0 ∧
-        Constructed T z L l0 (z.array "constructorList" (z.array "inductiveConstructorStart" c + i')) j m0 Hs0 Fs m Hs' G := by
+        Constructed T z L l0 (z.array "constructorList" (z.array "inductiveConstructorStart" c + i')) j m0 Hs0 Fs m Hs0 [] := by
   induction h with
-  | start => intro j i' _ _ _ _ q; omega
+  | start => intro _ j i' _ _ _ _ q; omega
   | @constructor Hs k i d c ls vs ns t a m0 Fs m Hs' G h q lt en lk st cn ih =>
-    intro j i' c1 ls1 vs1 q1 o
-    have eh := h.none l own
+    intro le j i' c1 ls1 vs1 q1 o
+    have a1 := h.longer
+    have a2 := cn.fields.longer
+    have a3 := le
+    rw [List.length_append] at a3
+    have eh := h.none (by omega)
     subst eh
     by_cases x : j = k ∧ i' = i
     · obtain ⟨rfl, rfl⟩ := x
       rw [q] at q1
       obtain ⟨rfl, q2⟩ := Prod.mk.inj (Option.some.inj q1)
       obtain ⟨rfl, rfl⟩ := applied_const q2
-      exact ⟨ns, t, a, m0, Fs, m, Hs', G, en, lk, st, cn⟩
-    · exact ih j i' c1 ls1 vs1 q1 (by omega)
+      obtain ⟨rfl, rfl⟩ := cn.none le
+      exact ⟨ns, t, a, m0, Fs, m, en, lk, st, cn⟩
+    · exact ih (by omega) j i' c1 ls1 vs1 q1 (by omega)
   | @next Hs k i d c ls vs h q e _ ih =>
-    intro j i' c1 ls1 vs1 q1 o
-    have eh := h.none l own
+    intro le j i' c1 ls1 vs1 q1 o
+    have eh := h.none le
     subst eh
-    refine ih j i' c1 ls1 vs1 q1 ?_
+    refine ih le j i' c1 ls1 vs1 q1 ?_
     rcases o with ⟨a, b⟩ | ⟨a, b⟩
     · by_cases x : j = k
       · subst x
@@ -135,7 +140,7 @@ theorem group_facts {V : World} {vs : List Nat}
     (dv : Definitional V) (inj : Injective V vs) (uniq : Unique V vs) (cons : Conservative V vs) {c start types pcount number name type starts maker form}
     (fv : Drafted V s) (g : Grouped s c us start types pcount number name type) (b : GroupLoaded s types number name starts maker form) (nd : us.Nodup)
     (cst : ∀ j, j < types → V.constants (name j) = some ⟨us, type j, none⟩) (tv : ∀ j, j < types → ∃ l, Judge V vs [] (typed (type j) (.sort l)))
-    (lone : Lone s) (current : ∀ j : Nat, j < types → Current s (name j)) (e : Begun us s u) (sub : ∀ m ∈ us, m ∈ vs) :
+    (current : ∀ j : Nat, j < types → Current s (name j)) (e : Begun us s u) (sub : ∀ m ∈ us, m ∈ vs) :
     ∀ {p y x Ps l0}, Prepared u start types p → GroupRead (typing dv.founded.tight inj uniq cons (plainSetting V vs) (plain_meant V vs)) (typing dv.founded.tight inj uniq cons (plainSetting V vs) (plain_meant V vs)) (fun Rs => ∃ S G, Laid V vs Rs S G) (Shared V vs) p y x (u.scalar "stackTop") Ps l0 us types number →
       Grow s x ∧ (∀ a ∈ fixedNames, a ∉ ["groupNames", "familyHead", "familyName"] → x.array a = s.array a) ∧
       x.scalar "currentDeclaration" = s.scalar "currentDeclaration" ∧ Ps.length = pcount ∧ OwnTable V vs us x Ps (p.array "groupNames") name types ∧
@@ -173,10 +178,7 @@ theorem group_facts {V : World} {vs : List Nat}
     have mt : Matches T t' Ps P := sh.elim (Opens.matches fun x => (Or.inl rfl : Alike V vs x x)) id
     obtain ⟨S, G, z, Z, f1, v1, k1, _⟩ := matched mt st (closedShared st (tv j q)) rd.framed
     exact ⟨t', P, h, st, mt, ⟨S, G, z, Z, f1, v1, k1⟩, fr⟩
-  refine ⟨gx, ax, dx, pl, ⟨fun d q => ?_, named, fun j q => ?_, fun j q => (b.family j q).2.2.2.1, fun j q => ?_⟩, fams⟩
-  · rw [ax _ (by decide) (by decide)] at q
-    rw [ax _ (by decide) (by decide), dx, ax _ (by decide) (by decide)]
-    exact lone d q
+  refine ⟨gx, ax, dx, pl, ⟨named, fun j q => ?_, fun j q => (b.family j q).2.2.2.1, fun j q => ?_⟩, fams⟩
   · unfold Current
     rw [ax _ (by decide) (by decide), dx]
     exact current j q
@@ -197,12 +199,12 @@ theorem group_cells {V : World} {vs : List Nat}
     (dv : Definitional V) (inj : Injective V vs) (uniq : Unique V vs) (cons : Conservative V vs) {c start types pcount number name type starts maker form}
     (fv : Drafted V s) (g : Grouped s c us start types pcount number name type) (b : GroupLoaded s types number name starts maker form) (nd : us.Nodup)
     (cst : ∀ j, j < types → V.constants (name j) = some ⟨us, type j, none⟩) (tv : ∀ j, j < types → ∃ l, Judge V vs [] (typed (type j) (.sort l)))
-    (lone : Lone s) (current : ∀ j : Nat, j < types → Current s (name j)) (e : Begun us s u) (sub : ∀ m ∈ us, m ∈ vs) :
+    (current : ∀ j : Nat, j < types → Current s (name j)) (e : Begun us s u) (sub : ∀ m ∈ us, m ∈ vs) :
     ∀ {p y x Ps l0}, Prepared u start types p → GroupRead (typing dv.founded.tight inj uniq cons (plainSetting V vs) (plain_meant V vs)) (typing dv.founded.tight inj uniq cons (plainSetting V vs) (plain_meant V vs)) (fun Rs => ∃ S G, Laid V vs Rs S G) (Shared V vs) p y x (u.scalar "stackTop") Ps l0 us types number →
       ∀ j i : Nat, j < types → i < number j → ∃ t P, Entry x "constantType" (x.array "constructorList" (starts j + i)) us t ∧ Sees (fun _ => none) 0 t (form j i) ∧
         (∃ l, (typing dv.founded.tight inj uniq cons (plainSetting V vs) (plain_meant V vs)).typed 1 t (.sort l)) ∧ Matches (typing dv.founded.tight inj uniq cons (plainSetting V vs) (plain_meant V vs)) t Ps P ∧ Shared V vs Ps.reverse P := by
   intro p y x Ps l0 pr rd j i hj hi
-  obtain ⟨gx, ax, _, _, o, _⟩ := group_facts dv inj uniq cons fv g b nd cst tv lone current e sub pr rd
+  obtain ⟨gx, ax, _, _, o, _⟩ := group_facts dv inj uniq cons fv g b nd cst tv current e sub pr rd
   obtain ⟨t', P, hr⟩ := rd.headers j hj i hi
   obtain ⟨e1, t, h, _, st⟩ := b.types j i hj hi
   have ay : ∀ a ∈ fixedNames, y.array a = x.array a := fun a m => (rd.beyond.arrays a m (by simp)).symm
@@ -226,14 +228,14 @@ theorem Stocked.moved {s x : State} (k : Stocked s) (ax : ∀ a ∈ fixedNames, 
     ax "declarationTypes" (by decide) (by decide), ax "declarationStart" (by decide) (by decide), ax "constructorList" (by decide) (by decide)]
   exact k d q
 
-/-- When the kernel accepts a group whose earlier families have no parameters, each constructor is strictly positive and its universes are small enough. -/
-theorem fields_sound (as : Assembled W) (df : Definitional W) (reg : ∀ V, Assembled V → Regularity V) {c start types pcount number name type starts maker form} {F M : Nat}
+/-- When the kernel accepts a group with one recursor for each family, each constructor is strictly positive and its universes are small enough. -/
+theorem fields_sound (as : Assembled W) (df : Definitional W) (reg : ∀ V, Assembled V → Regularity V) {c start types pcount number name type starts maker form} {M : Nat}
     (f : Filed W s) (g : Grouped s c us start types pcount number name type) (b : GroupLoaded s types number name starts maker form)
     (room : s.scalar "walkEpoch" + 2 ^ 32 * s.scalar "fuelLimit" + 2 ^ 58 ≤ 2 ^ 61)
     (one : ∀ i j, i < j → j < types → name i ≠ name j) (fresh : ∀ j, j < types → W.constants (name j) = none)
-    (lone : Lone s) (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
-    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : F * (M + 1) + M ≤ 65535)
-    (recursors : s.array "declarationRecursors" (s.scalar "currentDeclaration") ≤ (F : Int)) {n} :
+    (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
+    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : types * (M + 1) + M ≤ 65535)
+    (recursors : s.array "declarationRecursors" (s.scalar "currentDeclaration") ≤ (types : Int)) {n} :
     Runs program n "check_declaration" [] s fun _ _ => GroupStrict (W.families us name type types) us name type types pcount number form := by
   have r0 := reg W as
   refine Runs.next ((families_typed df (r0.injective _) (r0.unique _) (r0.conservative _) (r0.firing _) f g (by omega)).mono fun _ _ h => h) fun ⟨nd, ty⟩ => ?_
@@ -272,16 +274,16 @@ theorem fields_sound (as : Assembled W) (df : Definitional W) (reg : ∀ V, Asse
     (plain_tidy dv inj uniq cons) plain_maintains (plain_units dv) (plain_records dv) (plain_hidden dv) (plain_computes dv uniq fire) plain_singles plain_quotients
     (plain_numbering dv) plain_calculates (plain_open dv inj uniq cons)
   have closedShared : ∀ {t x}, Sees (fun _ => none) 0 t x → (∃ l, Judge V us [] (typed x (.sort l))) → Shared V us [] t := fun st ⟨_, j⟩ => ⟨_, _, _, _, .nil, st, j⟩
-  have facts := @fun p y x Ps l0 => group_facts (p := p) (y := y) (x := x) (Ps := Ps) (l0 := l0) dv inj uniq cons fv.toDrafted g b nd cst tv lone current e (fun _ m => m)
-  have cells := @fun p y x Ps l0 => group_cells (p := p) (y := y) (x := x) (Ps := Ps) (l0 := l0) dv inj uniq cons fv.toDrafted g b nd cst tv lone current e (fun _ m => m)
-  refine Runs.mono (fields_phase (T := T) (start := start) (types := types) (pcount := pcount) (number := number) (starts := starts) (ns := us) (F := F) (M := M)
+  have facts := @fun p y x Ps l0 => group_facts (p := p) (y := y) (x := x) (Ps := Ps) (l0 := l0) dv inj uniq cons fv.toDrafted g b nd cst tv current e (fun _ m => m)
+  have cells := @fun p y x Ps l0 => group_cells (p := p) (y := y) (x := x) (Ps := Ps) (l0 := l0) dv inj uniq cons fv.toDrafted g b nd cst tv current e (fun _ m => m)
+  refine Runs.mono (fields_phase (T := T) (start := start) (types := types) (pcount := pcount) (number := number) (starts := starts) (ns := us) (M := M)
     (limits sw _ (plain_meant V us)) (sharing sw inj uniq cons _ (plain_meant V us)) plain_maintains.comparing (fun n => (C n).others.sort) (fun n => (C n).full)
     (fun n => (C n).others.equal) (fun n => (C n).others.infer) w (plain_defines dv uniq w.good) g.listed.low g.listed.few (by rw [cu]; exact room)
     (by rw [e.arrays _ (by decide), e.arrays _ (by decide)]; exact g.parameters) g.few
     (by rw [e.arrays _ (by decide), e.arrays _ (by decide), g.first]; exact g.levels.grow gr) sites (fun d => by rw [e.arrays _ (by decide)]; exact counts d) size
-    (by rw [er]; exact recursors) valueless enter b.total made (fun p y x Ps l0 pr rd Hs k d hi _ h q => ?_)) fun _ _ k => ?_
+    (by rw [er]; exact recursors) valueless enter b.total made (fun p y x Ps l0 pr rd Hs k d hi few h q => ?_)) fun _ _ k => ?_
   · obtain ⟨gx, ax, dx, pl, o, fams⟩ := facts p y x Ps l0 pr rd
-    have eh := hi.none o.lone o.own
+    have eh := hi.none (by rw [headsOf_length]; exact few)
     subst eh
     obtain ⟨lt, rfl⟩ := heads_get q
     obtain ⟨t, P, h, st, mt, sh, fr⟩ := fams k lt
@@ -290,21 +292,21 @@ theorem fields_sound (as : Assembled W) (df : Definitional W) (reg : ∀ V, Asse
     have pp := fr.parameters
     rw [pr.arrays _ (by decide), e.arrays _ (by decide)] at pp
     refine ⟨us.map .param, locals 0 Ps, starts k, number k, _, us, t, o.row (sw := sw) (inj := inj) (uniq := uniq) (cons := cons) (e := plain_meant V us) lw (stocked.moved ax) lt
-      ⟨?_, nd, ?_⟩ ⟨?_, ?_, mk.low, mk.small⟩ mt sh rd.few ?_ ?_, fun Hs i d hi lt' _ => ?_⟩
+      ⟨?_, nd, ?_⟩ ⟨?_, ?_, mk.low, mk.small⟩ mt sh rd.few ?_ ?_, fun Hs i d hi lt' few => ?_⟩
     · rw [ax _ (by decide) (by decide), (ty k lt).2]; exact g.levels.grow gx
     · rw [ax _ (by decide) (by decide)]; exact gx.holds h
     · rw [ax _ (by decide) (by decide)]; exact mk.start
     · rw [ax _ (by decide) (by decide)]; exact mk.total
     · rw [ax _ (by decide) (by decide)]; exact kd
     · rw [ax _ (by decide) (by decide)]; exact pp
-    · have eh := hi.none o.lone o.own
+    · have eh := hi.none (by rw [headsOf_length]; exact few)
       subst eh
       obtain ⟨t, P, en, _, _, mt, sh⟩ := cells p y x Ps l0 pr rd k i lt lt'
       exact ⟨us, t, o.cell (sw := sw) (inj := inj) (uniq := uniq) (cons := cons) (e := plain_meant V us) lw (stocked.moved ax) en mt sh⟩
-  · obtain ⟨p, y, x, v, Ps, l0, Hs, d, pr, rd, fs, _⟩ := k
+  · obtain ⟨p, y, x, v, Ps, l0, Hs, d, pr, rd, fs, few⟩ := k
     obtain ⟨gx, ax, dx, pl, o, fams⟩ := facts p y x Ps l0 pr rd
     have hi := fs.history
-    have eh := hi.none o.lone o.own
+    have eh := hi.none (by rw [headsOf_length]; exact few)
     subst eh
     rw [headsOf_length] at hi
     obtain ⟨S, G, fr⟩ := rd.framed
@@ -322,7 +324,7 @@ theorem fields_sound (as : Assembled W) (df : Definitional W) (reg : ∀ V, Asse
       have q0 : (headsOf (p.array "groupNames") (us.map .param) Ps types)[j]? = some ((name j : Int), applied (.const (name j) (us.map .param)) (locals 0 Ps)) := by
         rw [← o.names j hj, List.getElem?_eq_some_iff]
         exact ⟨by rw [headsOf_length]; exact hj, by simp [headsOf]⟩
-      obtain ⟨ns, t, a, m0, Fs, m, Hs', G', en, lk, sp, cs⟩ := hi.all o.lone o.own j i _ _ _ q0 (.inl ⟨hj, by rw [cn]; omega⟩)
+      obtain ⟨ns, t, a, m0, Fs, m, en, lk, sp, cs⟩ := hi.all (by simp) j i _ _ _ q0 (.inl ⟨hj, by rw [cn]; omega⟩)
       rw [show x.array "inductiveConstructorStart" (name j) = starts j by rw [ax _ (by decide) (by decide)]; exact (b.makers j hj).start] at en
       obtain ⟨t', P, en', st, ⟨l, tt⟩, mt, sh⟩ := cells p y x Ps l0 pr rd j i hj hi'
       obtain rfl := en'.names.unique en.names
@@ -340,10 +342,10 @@ theorem fields_sound (as : Assembled W) (df : Definitional W) (reg : ∀ V, Asse
       have eq := Judge.alikened sw lw k1 sd rfl al
       refine ⟨z, y', Z, u1, eq, ?_⟩
       rw [← pl]
-      refine o.shapely (sw := sw) (inj := inj) (uniq := uniq) (cons := cons) (e := plain_meant V us) cs.fields (fun S G y B f v k => ?_) S G y' Z fr w'
+      refine o.shapely (sw := sw) (inj := inj) (uniq := uniq) (cons := cons) (e := plain_meant V us) cs.fields (by simp [headsOf_length]) (fun S G y B f v k => ?_) S G y' Z fr w'
         (eq.regular sw lw sd).2.1
       have be := cs.belongs
-      rw [cs.none o.lone (o.current j hj) q0, cs.fields.none o.lone, List.append_nil] at be
+      rw [List.append_nil] at be
       obtain ⟨_, h, es, A, rfl, q, un⟩ := o.found be f v k
       exact .result q un
 end Lanoda.Shell

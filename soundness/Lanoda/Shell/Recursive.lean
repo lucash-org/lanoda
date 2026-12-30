@@ -59,7 +59,7 @@ theorem match_family_full {n base z Ts s i m Hs} {Q : Int → State → Prop} (h
   have same : ∀ {x}, Opened R base z 0 Ts x → Heads x Hs := fun a => hh.went a.went
   refine match_family_step he o dz hh (by omega) zn hm cm (fun c ls vs a b => have q := so.narrow c ls vs a b; ⟨q.1, q.2.1⟩)
     so.pair (fun _ _ _ => no _)
-    (fun x c ls us ws p i h ox cx gx ins eh eq mt => ?_) fun k' x c ls us ws p jp ox cx gx ins hp early low => ?_
+    (fun x c ls us ws p i h ox cx gx ins eh eq mt => ?_) fun k' x c ls us ws p jp ox cx gx ins hp early low _ => ?_
   · exact yes _ [] i ox.reached cx gx (by simpa using same ox) (.inl rfl) ⟨c, ls, us, ws, p, h, ins, by simpa using eh, eq⟩ mt
   · obtain ⟨_, _, n3, n4⟩ := so.narrow c ls (ws ++ us) (by rw [applied_append, ins.head, ins.whole]) ins.kind
     have e1 : x.array "constantJob" = z.array "constantJob" := ox.went.arrays _ (by decide)

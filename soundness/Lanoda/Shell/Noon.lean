@@ -190,8 +190,8 @@ theorem noon_loaded : GroupLoaded noon 1 (fun _ => 2) (fun _ => 5) (fun _ => 2) 
 /-- The theorem about the constructors applies to this state. -/
 theorem noon_fields (reg : ∀ V, Assembled V → Regularity V) {n} : Runs program n "check_declaration" [] noon fun _ _ =>
     GroupStrict (bare.declare 5 [] (.sort .zero)) [] (fun _ => 5) (fun _ => .sort .zero) 1 0 (fun _ => 2) (fun _ => noonForm) :=
-  fields_sound (F := 100) (M := 2) .bare bare_definitional reg noon_filed noon_grouped noon_loaded (by decide) (fun i j a b => by omega) (fun j q => rfl)
-    (fun c h => by obtain rfl := noon_family h; decide) (fun c h => by obtain rfl := noon_family h; decide) (fun j q => by unfold Current; decide)
+  fields_sound (M := 2) .bare bare_definitional reg noon_filed noon_grouped noon_loaded (by decide) (fun i j a b => by omega) (fun j q => rfl)
+    (fun c h => by obtain rfl := noon_family h; decide) (fun j q => by unfold Current; decide)
     (fun c => by
       by_cases e : c = 5
       · subst e; decide
@@ -252,11 +252,11 @@ theorem noon_recursors : RecursorsLoaded noon 0 1 (noon.array "declarationRecurs
 /-- The theorem about the elimination applies to this state, which has a recursor. -/
 theorem noon_gate (reg : ∀ V, Assembled V → Regularity V) (vs : List Nat) {n} : Runs program n "check_declaration" [] noon fun _ _ => ∃ u, Begun [] noon u ∧
     GateKnown ((bare.declare 5 [] (.sort .zero)).declares [] [(6, .const 5 []), (7, .pi (.const 5 []) (.const 5 []))]) [] vs u 0 1 (fun _ => 2) :=
-  gate_sound (F := 100) (M := 2) (vs := vs) (fun _ m => absurd m (by simp)) .bare bare_definitional reg noon_filed noon_grouped noon_loaded (by decide) (fun i j a b => by omega) (fun j q => rfl)
+  gate_sound (M := 2) (vs := vs) (fun _ m => absurd m (by simp)) .bare bare_definitional reg noon_filed noon_grouped noon_loaded (by decide) (fun i j a b => by omega) (fun j q => rfl)
     (by decide) (fun j i _ h => by
       have h : i < 2 := h
       rcases (by omega : i = 0 ∨ i = 1) with rfl | rfl <;> exact ⟨by simp [World.families, World.declare, Env.add, bare], by decide⟩)
-    (fun c h => by obtain rfl := noon_family h; decide) (fun c h => by obtain rfl := noon_family h; decide) (fun j q => by unfold Current; decide)
+    (fun c h => by obtain rfl := noon_family h; decide) (fun j q => by unfold Current; decide)
     (fun c => by
       by_cases e : c = 5
       · subst e; decide
@@ -280,11 +280,11 @@ theorem noon_kept : RecursorsKept noon 0 1 (fun _ => 8) (fun _ => []) (fun _ => 
 theorem noon_recursors_theory (reg : ∀ V, Assembled V → Regularity V) {n} : Runs program n "check_declaration" [] noon fun _ _ =>
     Assembled (bare.group [] 1 (fun _ => 2) (fun _ => 5) (fun _ => .sort .zero) (fun _ i => 6 + i) (fun _ i => if i = 0 then .const 5 [] else .pi (.const 5 []) (.const 5 [])) (fun _ => 8) (fun _ => [])
       (fun _ => .sort .zero)) :=
-  (recursors_theory (F := 100) (M := 2) .bare bare_definitional reg noon_filed noon_grouped noon_loaded (by decide) (fun i j a b => by omega) (fun j q => rfl)
+  (recursors_theory (M := 2) .bare bare_definitional reg noon_filed noon_grouped noon_loaded (by decide) (fun i j a b => by omega) (fun j q => rfl)
     (by decide) (fun j i _ h => by
       have h : i < 2 := h
       rcases (by omega : i = 0 ∨ i = 1) with rfl | rfl <;> exact ⟨by simp [World.families, World.declare, Env.add, bare], by decide⟩)
-    (fun c h => by obtain rfl := noon_family h; decide) (fun c h => by obtain rfl := noon_family h; decide) (fun j q => by unfold Current; decide)
+    (fun c h => by obtain rfl := noon_family h; decide) (fun j q => by unfold Current; decide)
     (fun c => by
       by_cases e : c = 5
       · subst e; decide
@@ -303,11 +303,11 @@ theorem noon_rules : RulesKept noon 1 (fun _ => 8) where
 theorem noon_accepted (reg : ∀ V, Assembled V → Regularity V) {n} : Runs program n "check_declaration" [] noon fun _ _ => ∃ u,
     GroupAccepted (bare.group [] 1 (fun _ => 2) (fun _ => 5) (fun _ => .sort .zero) (fun _ i => 6 + i) (fun _ i => if i = 0 then .const 5 [] else .pi (.const 5 []) (.const 5 [])) (fun _ => 8) (fun _ => [])
       (fun _ => .sort .zero)) [] [] noon u 0 1 (fun _ => 2) :=
-  (group_accepted (F := 100) (M := 2) .bare bare_definitional reg noon_filed noon_grouped noon_loaded (by decide) (fun i j a b => by omega) (fun j q => rfl)
+  (group_accepted (M := 2) .bare bare_definitional reg noon_filed noon_grouped noon_loaded (by decide) (fun i j a b => by omega) (fun j q => rfl)
     (by decide) (fun j i _ h => by
       have h : i < 2 := h
       rcases (by omega : i = 0 ∨ i = 1) with rfl | rfl <;> exact ⟨by simp [World.families, World.declare, Env.add, bare], by decide⟩)
-    (fun c h => by obtain rfl := noon_family h; decide) (fun c h => by obtain rfl := noon_family h; decide) (fun j q => by unfold Current; decide)
+    (fun c h => by obtain rfl := noon_family h; decide) (fun j q => by unfold Current; decide)
     (fun c => by
       by_cases e : c = 5
       · subst e; decide

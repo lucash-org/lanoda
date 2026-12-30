@@ -45,9 +45,9 @@ theorem declares_env (h : U.constants = W.constants) : ∀ l : List (Nat × Expr
 theorem Pending.env {c k t v x y} (h : U.constants = W.constants) (p : Pending U s c us k t v x y) : Pending W s c us k t v x y :=
   { p with fresh := by rw [← h]; exact p.fresh }
 
-theorem Cohort.env {c start types pcount number name type starts maker form recursor params shape F M} (h : U.constants = W.constants)
-    (p : Cohort U s c us start types pcount number name type starts maker form recursor params shape F M) :
-    Cohort W s c us start types pcount number name type starts maker form recursor params shape F M :=
+theorem Cohort.env {c start types pcount number name type starts maker form recursor params shape M} (h : U.constants = W.constants)
+    (p : Cohort U s c us start types pcount number name type starts maker form recursor params shape M) :
+    Cohort W s c us start types pcount number name type starts maker form recursor params shape M :=
   { p with fresh := by rw [← h]; exact p.fresh, new := by rw [← families_env h]; exact p.new }
 
 /-- The job loop goes from the state `s` to the state `w`, and each declaration passes. `U` has the constants that the loader read. It has no rules for the
@@ -57,8 +57,8 @@ inductive Proceeds : World → State → World → State → Prop
   | define {U : World} {s : State} {us : List Nat} {U' s' w u u' r c k t v x y n m a b} : Proceeds U s U' s' → Pending U' s' c us k t v x y →
       call program n "check_declaration" [] s' = some (a, u) → call program m "release" [] u' = some (b, r) → Handover u u' r w →
       w.scalar "walkEpoch" + 2 ^ 32 * w.scalar "fuelLimit" ≤ 2 ^ 61 → Proceeds U s (U'.define c us x y) w
-  | group {U : World} {s : State} {us : List Nat} {U' s' w u u' r c start types pcount number name type starts maker form recursor params shape F M n m a b} : Proceeds U s U' s' →
-      Cohort U' s' c us start types pcount number name type starts maker form recursor params shape F M →
+  | group {U : World} {s : State} {us : List Nat} {U' s' w u u' r c start types pcount number name type starts maker form recursor params shape M n m a b} : Proceeds U s U' s' →
+      Cohort U' s' c us start types pcount number name type starts maker form recursor params shape M →
       s'.scalar "walkEpoch" + 2 ^ 32 * s'.scalar "fuelLimit" + 2 ^ 60 ≤ 2 ^ 61 →
       call program n "check_declaration" [] s' = some (a, u) → call program m "release" [] u' = some (b, r) → Handover u u' r w →
       w.scalar "walkEpoch" + 2 ^ 32 * w.scalar "fuelLimit" ≤ 2 ^ 61 → Proceeds U s (U'.group us types number name type maker form recursor params shape) w

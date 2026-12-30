@@ -23,35 +23,35 @@ def GroupAccepted (V : World) (us vs : List Nat) (s u : State) (start : Int) (ty
       Opened (plainSetting V vs) (u.scalar "stackTop") (rich q) 0 Ps r ∧ (large = 0 ∨ large = 1 ∧ Large T q Ps.length l0 Hs) ∧
       RecursorsMade T T r (u.scalar "stackTop") Ps Hs l0 large (r.array "constantLevels" (r.array "recursorName" 0)) vs number e
 
-/-- When the kernel accepts a group whose earlier families have no parameters, the types and the rules of its recursors agree with the types and the rules that the
+/-- When the kernel accepts a group without nested types, the types and the rules of its recursors agree with the types and the rules that the
 kernel builds from the families and the constructors. -/
 theorem group_accepted (as : Assembled W) (df : Definitional W) (reg : ∀ V, Assembled V → Regularity V)
-    {c start types pcount number name type starts maker form recursor params shape} {F M : Nat}
+    {c start types pcount number name type starts maker form recursor params shape} {M : Nat}
     (f : Filed W s) (g : Grouped s c us start types pcount number name type) (b : GroupLoaded s types number name starts maker form)
     (room : s.scalar "walkEpoch" + 2 ^ 32 * s.scalar "fuelLimit" + 2 ^ 60 ≤ 2 ^ 61)
     (one : ∀ i j, i < j → j < types → name i ≠ name j) (fresh : ∀ j, j < types → W.constants (name j) = none)
     (apart : ((makerList types number maker form).map Prod.fst).Nodup)
     (new : ∀ j i, j < types → i < number j → (W.families us name type types).constants (maker j i) = none ∧ maker j i < 2 ^ 64)
-    (lone : Lone s) (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
-    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : F * (M + 1) + M ≤ 65535)
-    (recursors : s.array "declarationRecursors" (s.scalar "currentDeclaration") ≤ (F : Int)) (ml : MakersLoaded s types number name maker)
+    (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
+    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : types * (M + 1) + M ≤ 65535)
+    (recursors : s.array "declarationRecursors" (s.scalar "currentDeclaration") ≤ (types : Int)) (ml : MakersLoaded s types number name maker)
     (rl : RecursorsLoaded s start types (s.array "declarationRecursors" (s.scalar "currentDeclaration")))
     (rk : RecursorsKept s start types recursor params shape) (rv : RulesKept s types recursor) {n} :
     Runs program n "check_declaration" [] s fun _ w =>
       Assembled (W.group us types number name type maker form recursor params shape) ∧ Smaller W (W.group us types number name type maker form recursor params shape) ∧
       ∃ u, GroupAccepted (W.group us types number name type maker form recursor params shape) us (params 0) s u start types number ∧
         Finished (W.group us types number name type maker form recursor params shape) (params 0) w := by
-  refine Runs.next ((recursors_theory as df reg f g b room one fresh apart new lone stocked current counts size recursors ml rl rk).mono fun _ _ h => h)
+  refine Runs.next ((recursors_theory as df reg f g b room one fresh apart new stocked current counts size recursors ml rl rk).mono fun _ _ h => h)
     fun ⟨av, big, gt, inc, alike, rst⟩ => ?_
   have rg := reg _ av
   have inj : Injective _ (params 0) := rg.injective (params 0)
   have uniq : Unique _ (params 0) := rg.unique (params 0)
   have cons : Conservative _ (params 0) := rg.conservative (params 0)
   have fire : Firing _ (params 0) := rg.firing (params 0)
-  refine gate_run_at inc gt inj uniq cons fire g b (by omega) lone stocked current counts size recursors ml rl rfl
+  refine gate_run_at inc gt inj uniq cons fire g b (by omega) stocked current counts size recursors ml rl rfl
     fun u e p y x v q r Ps l0 Hs d large pos pr rd paid gc dq ov la m => ?_
-  have ready := group_recursors_ready (large := large) inc gt inj uniq cons fire g b lone stocked current rk (fun _ h => h) alike rst e rfl pos pr rd gc ov
-    (group_rules inc gt inj uniq cons fire g b lone stocked current rk rv (fun _ h => h) alike e rfl pos pr rd gc ov)
+  have ready := group_recursors_ready (large := large) inc gt inj uniq cons fire g b stocked current rk (fun _ h => h) alike rst e rfl pos pr rd gc ov
+    (group_rules inc gt inj uniq cons fire g b stocked current rk rv (fun _ h => h) alike e rfl pos pr rd gc ov)
   have dv := gt.definitional
   have sw := dv.founded.tight
   have lw := dv.founded.lawful (params 0)
@@ -68,7 +68,7 @@ theorem group_accepted (as : Assembled W) (df : Definitional W) (reg : ∀ V, As
     (((valueless.prepared pr).beyond rd.before (by decide) (by decide) (by decide)).beyond rd.beyond (by simp) (by simp) (by simp)) dq gc ov pb rd.few rd.level
     gc.steps (by omega) ready
     fun e' made m' => ?_
-  obtain ⟨len, pl⟩ := recursor_places gt inj uniq cons g b lone current rk e inc rfl pr rd gc ov
+  obtain ⟨len, pl⟩ := recursor_places gt inj uniq cons g b current rk e inc rfl pr rd gc ov
   have made' := made
   obtain ⟨z1, z2, z3, Ms, Ns, singleton, _, tm, oe, _⟩ := made'.made
   have same : ∀ a ∈ fixedNames, a ∉ ["groupNames", "familyHead", "familyName", "recursorName"] → e'.array a = s.array a := fun a m q =>

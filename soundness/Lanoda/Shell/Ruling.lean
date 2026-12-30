@@ -193,7 +193,7 @@ theorem headsOf_get {names : Int → Int} {ls : List Level} {Ps : List Term} {ty
 theorem group_rules {V : World} (sub : ∀ m ∈ us, m ∈ vs) {c start types pcount number name type starts maker form recursor params shape}
     (gt : GroupTheory V s c us types number name type maker form) (inj : Injective V vs) (uniq : Unique V vs) (cons : Conservative V vs) (fire : Firing V vs)
     (g : Grouped s c us start types pcount number name type) (b : GroupLoaded s types number name starts maker form)
-    (lone : Lone s) (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
+    (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
     (rk : RecursorsKept s start types recursor params shape) (rv : RulesKept s types recursor) (wide : ∀ m ∈ params 0, m ∈ vs) (alike : ∀ i, i < types → params i = params 0)
     (e : Begun us s u)
     {T : Typing (plainSetting V vs)} (eT : T = typing gt.definitional.founded.tight inj uniq cons (plainSetting V vs) (plain_meant V vs))
@@ -206,7 +206,7 @@ theorem group_rules {V : World} (sub : ∀ m ∈ us, m ∈ vs) {c start types pc
       Defines (plainSetting V vs) z3 → (∀ m, ReopenSpec T (Limited V vs) (u.scalar "stackTop") z3 Hs m) ∧ ∀ (j : Nat) h, Hs[j]? = some h → ∃ ls us rs ks,
         RulesSite T (Limited V vs) (Coupled V vs) z3 (Ps ++ Ms ++ Ns) Hs h (z3.array "recursorName" j) ls ((params 0).map .param) us rs ks (number j)
           ((Ps ++ Ms).length + before number j) := by
-  obtain ⟨len, pl⟩ := recursor_places gt inj uniq cons g b lone current rk e sub eT pr rd gc ov
+  obtain ⟨len, pl⟩ := recursor_places gt inj uniq cons g b current rk e sub eT pr rd gc ov
   subst eT
   obtain ⟨dv, nd, ty, cst, tu, mst, fv⟩ := gt
   have tv : ∀ j, j < types → ∃ l, Judge V vs [] (typed (type j) (.sort l)) := fun j q => let ⟨l, h⟩ := tu j q; ⟨l, Judge.widen sub h⟩
@@ -221,7 +221,7 @@ theorem group_rules {V : World} (sub : ∀ m ∈ us, m ∈ vs) {c start types pc
     obtain ⟨t, en, _⟩ := rk.entries i hi
     rw [rk.listed i hi] at nm
     exact (nm.unique en.names).trans (alike i hi)
-  obtain ⟨ns, nr, _, _, _, _, ready⟩ := group_ready (large := large) dv inj uniq cons fv g b nd ty cst tv lone stocked current e sub
+  obtain ⟨ns, nr, _, _, _, _, ready⟩ := group_ready (large := large) dv inj uniq cons fv g b nd ty cst tv stocked current e sub
     (fun i ns hi nm => by rw [named i ns hi nm]; exact wide) rfl (limits sw (plainSetting V vs) (plain_meant V vs)) (fun n => (C n).full)
     (fun n => (C n).others.equal) pos pr rd gc ov
   obtain rfl : ns = params 0 := by
@@ -231,19 +231,19 @@ theorem group_rules {V : World} (sub : ∀ m ∈ us, m ∈ vs) {c start types pc
     rw [e2, pl.arrays r rr _ (by decide) (by decide)] at nr
     obtain ⟨t, en, _⟩ := rk.entries i hi
     exact (nr.unique (en.names.grow (pl.grow r rr))).trans (alike i hi)
-  obtain ⟨gx, ax, dx, pl', o, fams⟩ := group_facts dv inj uniq cons fv g b nd cst tv lone current e sub pr rd
-  have cells := group_cells dv inj uniq cons fv g b nd cst tv lone current e sub pr rd
-  have eh := gc.fields.history.none o.lone o.own
+  obtain ⟨gx, ax, dx, pl', o, fams⟩ := group_facts dv inj uniq cons fv g b nd cst tv current e sub pr rd
+  have cells := group_cells dv inj uniq cons fv g b nd cst tv current e sub pr rd
+  have eh := gc.fields.history.none (by rw [headsOf_length]; exact gc.few)
   subst eh
   intro fit z1 z2 z3 Ms Ns singleton tm dz
   have w2 := tm.motives.first.trans tm.motives.second
   have w := w2.trans tm.third
   have aq := pl.arrays z3 w
   have gz := pl.grow z3 w
-  obtain ⟨rs, sites⟩ := ready z3 (Ps ++ Ms ++ Ns).length w dz tm.cheap (by simp only [List.length_append]; omega)
+  obtain ⟨rs, sites⟩ := ready z3 (Ps ++ Ms ++ Ns).length w (by rw [tm.stage]; omega) dz tm.cheap (by simp only [List.length_append]; omega)
   refine ⟨rs, fun j h qj => ?_⟩
   obtain ⟨lt, rfl⟩ := heads_get qj
-  obtain ⟨⟨S, G, laid⟩, _⟩ := group_types dv inj uniq cons fv g b nd ty cst tv mst rk.stated lone stocked current e sub rfl pr rd gc ov z1 z2 Ms Ns _
+  obtain ⟨⟨S, G, laid⟩, _⟩ := group_types dv inj uniq cons fv g b nd ty cst tv mst rk.stated stocked current e sub rfl pr rd gc ov z1 z2 Ms Ns _
     (elimination_scoped fit nr wide) tm.motives tm.minors
   obtain ⟨t, P, ht, st, mt, sh, fr⟩ := fams j lt
   have mk := b.makers j lt

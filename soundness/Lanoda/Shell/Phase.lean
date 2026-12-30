@@ -74,34 +74,34 @@ theorem types_phase (K0 : Limits R ok) (H0 : Sharing T ok framed shared) (P0 : C
     exact types_group K0 H0 P0 hs0 hf0 he0 w df l1 l2 room pc fp sites (by simp) (by simp)
 
 /-- The second phase: the types of the constructors are correct in the theory that has the families. -/
-def FieldsKnown (T : Typing R) (framed : List Term → Prop) (shared : List Term → Term → Prop) (s : State) (start : Int) (ns : List Nat) (types : Nat) (number : Nat → Nat) (F : Nat) : Prop :=
+def FieldsKnown (T : Typing R) (framed : List Term → Prop) (shared : List Term → Term → Prop) (s : State) (start : Int) (ns : List Nat) (types : Nat) (number : Nat → Nat) : Prop :=
   ∃ p y x v Ps l0 Hs d, Prepared s start types p ∧ GroupRead T T framed shared p y x (s.scalar "stackTop") Ps l0 ns types number ∧
-    FieldsState T x (s.scalar "stackTop") Ps types l0 (headsOf (p.array "groupNames") (ns.map .param) Ps types) Hs.length 0 Hs d 0 v ∧ Hs.length ≤ F
+    FieldsState T x (s.scalar "stackTop") Ps types l0 (headsOf (p.array "groupNames") (ns.map .param) Ps types) Hs.length 0 Hs d 0 v ∧ Hs.length ≤ types
 
-theorem fields_phase (K : Limits R ok) (H : Sharing T ok framed shared) (P : Comparing R) {n s ns} {start recursors : Int} {types pcount F M : Nat}
+theorem fields_phase (K : Limits R ok) (H : Sharing T ok framed shared) (P : Comparing R) {n s ns} {start recursors : Int} {types pcount M : Nat}
     {number : Nat → Nat} {starts : Nat → Int}
     (hs : ∀ m, SortSpec T m) (hf : ∀ m, TotalSpec R "reduce_full" [] m) (he : ∀ m, EqualSpec T m) (hi : ∀ m, InferSpec T m)
     (w : Inv R s) (df : Defines R s) (l1 : 0 ≤ start ∧ start ≤ 2 ^ 40) (l2 : types ≤ 65535) (room : cost s + 2 ^ 58 ≤ 2 ^ 61)
     (pc : s.array "inductiveParameters" (s.array "constructorList" start) = pcount) (fp : pcount ≤ 65535)
     (nm : Names s (s.array "constantLevels" (s.array "constructorList" start)) ns)
     (sites : ∀ p, Prepared s start types p → ∀ j : Nat, j < types → ∃ t, TypeSite T ok shared p (p.array "groupNames" j) t)
-    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : F * (M + 1) + M ≤ 65535) (small : recursors ≤ F) (plain : Valueless s)
+    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : types * (M + 1) + M ≤ 65535) (small : recursors ≤ types) (plain : Valueless s)
     (enter : ∀ p x y Ps l0, Prepared s start types p → TypesRead T framed p (s.scalar "stackTop") pcount types x Ps l0 → Calmly R x y → R.good (staged y 1))
     (total : before number types ≤ 65535)
     (makers : ∀ p y, Prepared s start types p → Beyond ["familyHead", "familyName"] ["familyLevel", "familyCount", "currentStage"] p y →
       y.scalar "currentStage" = 1 → ∀ j : Nat, j < types → Makers y (y.array "groupNames" j) (starts j) (number j) ∧
         ∀ i : Nat, i < number j → ∃ t, TypeSite T ok shared y (y.array "constructorList" (starts j + i)) t)
     (rows : ∀ p y x Ps l0, Prepared s start types p → GroupRead T T framed shared p y x (s.scalar "stackTop") Ps l0 ns types number →
-      ∀ Hs k d, Expanded T x Ps.length types l0 (headsOf (p.array "groupNames") (ns.map .param) Ps types) Hs k 0 d → Hs.length ≤ F → ∀ h, Hs[k]? = some h →
+      ∀ Hs k d, Expanded T x Ps.length types l0 (headsOf (p.array "groupNames") (ns.map .param) Ps types) Hs k 0 d → Hs.length ≤ types → ∀ h, Hs[k]? = some h →
         ∃ ls us ks number count ns' t, RowSite T ok x Ps.length h ls us ks number count ns' t ∧ ∀ Hs (i : Nat) d,
-          Expanded T x Ps.length types l0 (headsOf (p.array "groupNames") (ns.map .param) Ps types) Hs k i d → i < number → Hs.length ≤ F →
-          ∃ ns' t, CellSite T ok x Ps.length l0 F Hs (x.array "constructorList" (ks + i)) ls us ns' t) :
-    Runs program n "check_inductive" [start, types, recursors] s fun _ _ => FieldsKnown T framed shared s start ns types number F := by
+          Expanded T x Ps.length types l0 (headsOf (p.array "groupNames") (ns.map .param) Ps types) Hs k i d → i < number → Hs.length ≤ types →
+          ∃ ns' t, CellSite T ok x Ps.length l0 types Hs (x.array "constructorList" (ks + i)) ls us ns' t) :
+    Runs program n "check_inductive" [start, types, recursors] s fun _ _ => FieldsKnown T framed shared s start ns types number := by
   cases n with
   | zero => exact runs_zero
   | succ n =>
     refine runs_succ (k := f_check_inductive) rfl rfl ?_
-    refine Wp.mono (Q := fun _ _ _ => FieldsKnown T framed shared s start ns types number F) ?_ fun r _ _ h => by cases r <;> first | exact h | trivial
+    refine Wp.mono (Q := fun _ _ _ => FieldsKnown T framed shared s start ns types number) ?_ fun r _ _ h => by cases r <;> first | exact h | trivial
     refine check_group_start (T0 := T) (T1 := T) (recursors := recursors) (starts := starts) K H P K H hs hf he hs he w df l1 l2 (by omega) pc fp nm sites (fun _ h => h) plain
       (fun p x y Ps l0 a b c => ⟨enter p x y Ps l0 a b c, .refl _ _⟩) total makers
       (fun p y x Ps l0 f pr pos gr cn cx f1 f2 f3 f4 f5 => ?_) (by simp) (by simp) (by simp) (by simp)

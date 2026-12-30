@@ -69,7 +69,7 @@ theorem match_family_step {n base z Ts s i t Hs} {Q : Int → State → Prop} (h
     (old : ∀ v c ls us ws p (k : Nat) h, Opened R base z 0 Ts v → cost v ≤ cost s + 2 ^ 17 → Grow s v → Instance z t c ls us ws p →
       Hs[k]? = some h → p = h.2 ∨ (h.1 = c ∧ T.same p h.2) → v.scalar "matchedFamily" = k → Q 0 v)
     (new : ∀ m v c ls us ws p j, Opened R base z 0 Ts v → cost v ≤ cost s + 2 ^ 17 → Grow s v → Instance z t c ls us ws p → Holds v j p →
-      z.array "constantJob" c < z.scalar "currentDeclaration" → (p.top : Int) ≤ z.scalar "parameterCount" →
+      z.array "constantJob" c < z.scalar "currentDeclaration" → (p.top : Int) ≤ z.scalar "parameterCount" → z.scalar "currentStage" < 2 →
       Runs program m "register_group" [c, j] v fun _ x => Q 0 x) :
     Runs program n "match_family" [i] s Q := by
   cases n with
@@ -224,5 +224,8 @@ theorem match_family_step {n base z Ts s i t Hs} {Q : Int → State → Prop} (h
     intro _ _
     refine ⟨fun early => ?_, fun _ => no _ ou (by omega)⟩
     intro _ _
-    exact ⟨fun low => new n u c ls us ws p jp ou (by omega) gu ins pu early low, fun _ => no _ ou (by omega)⟩
+    refine ⟨fun low => ?_, fun _ => no _ ou (by omega)⟩
+    rw [ou.went.scalars "currentStage" (by decide)]
+    intro stage
+    exact new n u c ls us ws p jp ou (by omega) gu ins pu early low stage
 end Lanoda.Shell

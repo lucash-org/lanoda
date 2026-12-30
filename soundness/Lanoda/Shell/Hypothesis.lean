@@ -4,8 +4,8 @@ namespace Lanoda.Shell
 open Kernel
 variable {R : Setting} {T : Typing R} {ok : Nat → Term → Prop}
 
-/-- What `open_recursive_field` must do while the kernel builds the recursors. The table of families `Hs` does not change. The kernel has
-no check that stops a change of the table at this stage, so this is a condition of the theorems below, and not a theorem. -/
+/-- What `open_recursive_field` must do while the kernel builds the recursors. The table of families `Hs` does not change, because
+`match_family` rejects a new nested family at this stage. The theorem `reopen_guarded` proves this condition. -/
 def ReopenSpec (T : Typing R) (ok : Nat → Term → Prop) (base : Int) (z : State) (Hs : List (Int × Term)) (n : Nat) : Prop :=
   ∀ {Ts : List Term} {s i t} {Q : Int → State → Prop}, Opened R base z 0 Ts s → cost s + 2 ^ 31 ≤ cost z → Ts.length ≤ 65535 → Holds s i t →
     Closes t → ok Ts.length t → (∀ Is m, Positive R (Current z) Ts.length t Is m → Sound T z m Hs) →

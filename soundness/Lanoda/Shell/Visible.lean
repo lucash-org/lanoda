@@ -173,7 +173,7 @@ theorem recursor_places {V : World}
     {c start types pcount number name type starts maker form recursor params shape}
     (gt : GroupTheory V s c us types number name type maker form) (inj : Injective V vs) (uniq : Unique V vs) (cons : Conservative V vs)
     (g : Grouped s c us start types pcount number name type) (b : GroupLoaded s types number name starts maker form)
-    (lone : Lone s) (current : ∀ j : Nat, j < types → Current s (name j)) (rk : RecursorsKept s start types recursor params shape)
+    (current : ∀ j : Nat, j < types → Current s (name j)) (rk : RecursorsKept s start types recursor params shape)
     (e : Begun us s u) (sub : ∀ m ∈ us, m ∈ vs)
     {T : Typing (plainSetting V vs)} (eT : T = typing gt.definitional.founded.tight inj uniq cons (plainSetting V vs) (plain_meant V vs))
     {p y x v q r Ps l0 Hs d} (pr : Prepared u start types p)
@@ -184,8 +184,8 @@ theorem recursor_places {V : World}
   subst eT
   obtain ⟨dv, nd, ty, cst, tu, mst, fv⟩ := gt
   have tv : ∀ j, j < types → ∃ l, Judge V vs [] (typed (type j) (.sort l)) := fun j q => let ⟨l, h⟩ := tu j q; ⟨l, Judge.widen sub h⟩
-  obtain ⟨gx, ax, dx, pl, o, fams⟩ := group_facts dv inj uniq cons fv g b nd cst tv lone current e sub pr rd
-  have eh := gc.fields.history.none o.lone o.own
+  obtain ⟨gx, ax, dx, pl, o, fams⟩ := group_facts dv inj uniq cons fv g b nd cst tv current e sub pr rd
+  have eh := gc.fields.history.none (by rw [headsOf_length]; exact gc.few)
   subst eh
   have bq := gc.beyond
   have br : Beyond [] [] q r := (beyond_rich q).trans ov.went.beyond
@@ -222,20 +222,20 @@ theorem recursor_places {V : World}
 
 /-- The first run of `check_recursors`: the names of the universe parameters are the same for all recursors, and the type of each recursor is a type in the
 theory with the families and the constructors. -/
-theorem recursors_typed {V : World} (sub : ∀ m ∈ us, m ∈ vs) {c start types pcount number name type starts maker form recursor params shape} {F M : Nat}
+theorem recursors_typed {V : World} (sub : ∀ m ∈ us, m ∈ vs) {c start types pcount number name type starts maker form recursor params shape} {M : Nat}
     (gt : GroupTheory V s c us types number name type maker form) (inj : Injective V vs) (uniq : Unique V vs) (cons : Conservative V vs) (fire : Firing V vs)
     (g : Grouped s c us start types pcount number name type) (b : GroupLoaded s types number name starts maker form)
     (room : s.scalar "walkEpoch" + 2 ^ 32 * s.scalar "fuelLimit" + 2 ^ 60 ≤ 2 ^ 61)
-    (lone : Lone s) (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
-    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : F * (M + 1) + M ≤ 65535)
-    (recursors : s.array "declarationRecursors" (s.scalar "currentDeclaration") ≤ (F : Int)) (ml : MakersLoaded s types number name maker)
+    (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
+    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : types * (M + 1) + M ≤ 65535)
+    (recursors : s.array "declarationRecursors" (s.scalar "currentDeclaration") ≤ (types : Int)) (ml : MakersLoaded s types number name maker)
     (rl : RecursorsLoaded s start types (s.array "declarationRecursors" (s.scalar "currentDeclaration")))
     (rk : RecursorsKept s start types recursor params shape) (wide : ∀ i, i < types → ∀ m ∈ params i, m ∈ vs) {n} :
     Runs program n "check_declaration" [] s fun _ _ => 0 < types ∧ (∀ m ∈ us, m ∈ params 0) ∧ (∀ i, i < types → params i = params 0) ∧
       ∀ i, i < types → ∃ l, Judge V vs [] (typed (shape i) (.sort l)) := by
-  refine gate_run sub gt inj uniq cons fire g b (by omega) lone stocked current counts size recursors ml rl rfl
+  refine gate_run sub gt inj uniq cons fire g b (by omega) stocked current counts size recursors ml rl rfl
     fun u e p y x v q r Ps l0 Hs d large pos pr rd cx gc dq ov la m => ?_
-  have pl := recursor_places gt inj uniq cons g b lone current rk e sub rfl pr rd gc ov
+  have pl := recursor_places gt inj uniq cons g b current rk e sub rfl pr rd gc ov
   obtain ⟨len, pl⟩ := pl
   obtain ⟨dv, nd, ty, cst, tu, mst, fv⟩ := gt
   have tv : ∀ j, j < types → ∃ l, Judge V vs [] (typed (type j) (.sort l)) := fun j q => let ⟨l, h⟩ := tu j q; ⟨l, Judge.widen sub h⟩
@@ -254,7 +254,7 @@ theorem recursors_typed {V : World} (sub : ∀ m ∈ us, m ∈ vs) {c start type
     rw [rk.listed i hi] at nm
     obtain rfl := nm.unique en.names
     exact wide i hi
-  obtain ⟨ns, nr, wn, total, enter, families, ready⟩ := group_ready (large := large) dv inj uniq cons fv g b nd ty cst tv lone stocked current e sub wideNames rfl K hf he pos pr rd gc ov
+  obtain ⟨ns, nr, wn, total, enter, families, ready⟩ := group_ready (large := large) dv inj uniq cons fv g b nd ty cst tv stocked current e sub wideNames rfl K hf he pos pr rd gc ov
   have cu : cost u = s.scalar "walkEpoch" + 2 ^ 32 * s.scalar "fuelLimit" := by
     simp only [cost, e.fuel, e.scalars "walkEpoch" (by decide)]
   have valueless := (group_sites dv inj uniq cons fv g b nd ty cst e sub).2.1
@@ -262,8 +262,8 @@ theorem recursors_typed {V : World} (sub : ∀ m ∈ us, m ∈ vs) {c start type
     rw [rd.beyond.scalars _ (by decide) (by simp), rd.before.scalars _ (by decide) (by decide), pr.base]
   refine recursors_start (T1 := T) (T2 := T) K plain_families plain_maintains.comparing hf (fun n => (C n).others.sort) he
     (((valueless.prepared pr).beyond rd.before (by decide) (by decide) (by decide)).beyond rd.beyond (by simp) (by simp) (by simp)) dq gc ov pb rd.few rd.level
-    gc.steps (by omega) rfl nr enter families (fun z1 z2 Ms mm => ready z2 _ (mm.first.trans mm.second) mm.defines mm.cheap (by simp))
-    (group_types_ready dv inj uniq cons fv g b nd ty cst tv mst rk.stated lone stocked current e sub rfl pr rd gc ov nr wn)
+    gc.steps (by omega) rfl nr enter families (fun z1 z2 Ms mm => ready z2 _ (mm.first.trans mm.second) (by rw [mm.stage, ov.went.scalars _ (by decide), show (rich q).scalar "currentStage" = q.scalar "currentStage" by simp [rich], gc.stage]; omega) mm.defines mm.cheap (by simp))
+    (group_types_ready dv inj uniq cons fv g b nd ty cst tv mst rk.stated stocked current e sub rfl pr rd gc ov nr wn)
     fun m z1 z2 Ms Ns singleton w f fit mm mi _ _ td ow _ _ => ?_
   have since := mm.first.trans mm.second
   have same : ∀ i, i < types → params i = ns ∧ ∃ l, Judge V vs [] (typed (shape i) (.sort l)) := by
@@ -298,18 +298,18 @@ def _root_.Lanoda.Full.World.group (W : World) (us : List Nat) (types : Nat) (nu
     (form : Nat → Nat → Expr) (recursor : Nat → Nat) (params : Nat → List Nat) (shape : Nat → Expr) : World :=
   ((W.families us name type types).declares us (makerList types number maker form)).declares (params 0) (recursorList types recursor shape)
 
-/-- When the kernel accepts a group whose earlier families have no parameters, the theory with the families, the constructors, and the recursors is ready. Each constant
+/-- When the kernel accepts a group without nested types, the theory with the families, the constructors, and the recursors is ready. Each constant
 has a correct type. -/
 theorem recursors_theory (as : Assembled W) (df : Definitional W) (reg : ∀ V, Assembled V → Regularity V)
-    {c start types pcount number name type starts maker form recursor params shape} {F M : Nat}
+    {c start types pcount number name type starts maker form recursor params shape} {M : Nat}
     (f : Filed W s) (g : Grouped s c us start types pcount number name type) (b : GroupLoaded s types number name starts maker form)
     (room : s.scalar "walkEpoch" + 2 ^ 32 * s.scalar "fuelLimit" + 2 ^ 60 ≤ 2 ^ 61)
     (one : ∀ i j, i < j → j < types → name i ≠ name j) (fresh : ∀ j, j < types → W.constants (name j) = none)
     (apart : ((makerList types number maker form).map Prod.fst).Nodup)
     (new : ∀ j i, j < types → i < number j → (W.families us name type types).constants (maker j i) = none ∧ maker j i < 2 ^ 64)
-    (lone : Lone s) (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
-    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : F * (M + 1) + M ≤ 65535)
-    (recursors : s.array "declarationRecursors" (s.scalar "currentDeclaration") ≤ (F : Int)) (ml : MakersLoaded s types number name maker)
+    (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
+    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : types * (M + 1) + M ≤ 65535)
+    (recursors : s.array "declarationRecursors" (s.scalar "currentDeclaration") ≤ (types : Int)) (ml : MakersLoaded s types number name maker)
     (rl : RecursorsLoaded s start types (s.array "declarationRecursors" (s.scalar "currentDeclaration")))
     (rk : RecursorsKept s start types recursor params shape) {n} :
     Runs program n "check_declaration" [] s fun _ _ =>
@@ -322,9 +322,9 @@ theorem recursors_theory (as : Assembled W) (df : Definitional W) (reg : ∀ V, 
   have wide : ∀ i, i < types → ∀ m ∈ params i, m ∈ us ++ (List.range types).flatMap params := fun i hi m h =>
     List.mem_append_right _ (List.mem_flatMap.2 ⟨i, List.mem_range.2 hi, h⟩)
   refine Runs.next ((recursors_typed (vs := us ++ (List.range types).flatMap params) (fun _ m => List.mem_append_left _ m) gt (rv.injective _) (rv.unique _) (rv.conservative _) (rv.firing _)
-    g b room lone stocked current counts size recursors ml rl rk wide).mono fun _ _ h => h) fun ⟨pos, inc, alike, _⟩ => ?_
+    g b room stocked current counts size recursors ml rl rk wide).mono fun _ _ h => h) fun ⟨pos, inc, alike, _⟩ => ?_
   refine (recursors_typed (vs := params 0) inc gt (rv.injective _) (rv.unique _) (rv.conservative _) (rv.firing _)
-    g b room lone stocked current counts size recursors ml rl rk (fun i hi m h => by rwa [alike i hi] at h)).mono fun _ _ ⟨_, _, _, ty⟩ => ?_
+    g b room stocked current counts size recursors ml rl rk (fun i hi m h => by rwa [alike i hi] at h)).mono fun _ _ ⟨_, _, _, ty⟩ => ?_
   have names : (recursorList types recursor shape).map Prod.fst = (List.range types).map recursor := by
     simp [recursorList, List.map_map, Function.comp_def]
   have nodup : ((recursorList types recursor shape).map Prod.fst).Nodup := by
@@ -402,7 +402,7 @@ theorem group_visible {V : World} {start types recursor params shape base} (rk :
 theorem group_recursors_ready {V : World} (sub : ∀ m ∈ us, m ∈ vs) {c start types pcount number name type starts maker form recursor params shape}
     (gt : GroupTheory V s c us types number name type maker form) (inj : Injective V vs) (uniq : Unique V vs) (cons : Conservative V vs) (fire : Firing V vs)
     (g : Grouped s c us start types pcount number name type) (b : GroupLoaded s types number name starts maker form)
-    (lone : Lone s) (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
+    (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
     (rk : RecursorsKept s start types recursor params shape) (wide : ∀ m ∈ params 0, m ∈ vs) (alike : ∀ i, i < types → params i = params 0)
     (rst : ∀ i, i < types → V.constants (recursor i) = some ⟨params 0, shape i, none⟩) (e : Begun us s u)
     {T : Typing (plainSetting V vs)} (eT : T = typing gt.definitional.founded.tight inj uniq cons (plainSetting V vs) (plain_meant V vs))
@@ -416,7 +416,7 @@ theorem group_recursors_ready {V : World} (sub : ∀ m ∈ us, m ∈ vs) {c star
         RulesSite T (Limited V vs) A z3 (Ps ++ Ms ++ Ns) Hs h (z3.array "recursorName" j) ls ((params 0).map .param) us rs ks (number j)
           ((Ps ++ Ms).length + before number j)) :
     RecursorsReady T T (Limited V vs) A r (u.scalar "stackTop") Ps Hs l0 large (r.array "constantLevels" (r.array "recursorName" 0)) (params 0) number := by
-  obtain ⟨len, pl⟩ := recursor_places gt inj uniq cons g b lone current rk e sub eT pr rd gc ov
+  obtain ⟨len, pl⟩ := recursor_places gt inj uniq cons g b current rk e sub eT pr rd gc ov
   subst eT
   obtain ⟨dv, nd, ty, cst, tu, mst, fv⟩ := gt
   have tv : ∀ j, j < types → ∃ l, Judge V vs [] (typed (type j) (.sort l)) := fun j q => let ⟨l, h⟩ := tu j q; ⟨l, Judge.widen sub h⟩
@@ -431,7 +431,7 @@ theorem group_recursors_ready {V : World} (sub : ∀ m ∈ us, m ∈ vs) {c star
     obtain ⟨t, en, _⟩ := rk.entries i hi
     rw [rk.listed i hi] at nm
     exact (nm.unique en.names).trans (alike i hi)
-  obtain ⟨ns, nr, _, total, enter, families, ready⟩ := group_ready (large := large) dv inj uniq cons fv g b nd ty cst tv lone stocked current e sub
+  obtain ⟨ns, nr, _, total, enter, families, ready⟩ := group_ready (large := large) dv inj uniq cons fv g b nd ty cst tv stocked current e sub
     (fun i ns hi nm => by rw [named i ns hi nm]; exact wide) rfl (limits sw (plainSetting V vs) (plain_meant V vs)) (fun n => (C n).full)
     (fun n => (C n).others.equal) pos pr rd gc ov
   obtain rfl : ns = params 0 := by
@@ -441,6 +441,6 @@ theorem group_recursors_ready {V : World} (sub : ∀ m ∈ us, m ∈ vs) {c star
     rw [e2, pl.arrays r rr _ (by decide) (by decide)] at nr
     obtain ⟨t, en, _⟩ := rk.entries i hi
     exact (nr.unique (en.names.grow (pl.grow r rr))).trans (alike i hi)
-  exact ⟨nr, total, enter, families, fun z1 z2 Ms mm => ready z2 _ (mm.first.trans mm.second) mm.defines mm.cheap (by simp), group_types_ready dv inj uniq cons fv g b nd ty cst tv mst rk.stated lone stocked current e sub rfl pr rd gc ov nr wide,
+  exact ⟨nr, total, enter, families, fun z1 z2 Ms mm => ready z2 _ (mm.first.trans mm.second) (by rw [mm.stage, ov.went.scalars _ (by decide), show (rich q).scalar "currentStage" = q.scalar "currentStage" by simp [rich], gc.stage]; omega) mm.defines mm.cheap (by simp), group_types_ready dv inj uniq cons fv g b nd ty cst tv mst rk.stated stocked current e sub rfl pr rd gc ov nr wide,
     fun _ z1 z2 Ms Ns _ y mm _ _ oy => ⟨group_visible rk alike rst pl ov.went.inv.good (mm.first.trans mm.second) oy, .refl _ _⟩, rules⟩
 end Lanoda.Shell

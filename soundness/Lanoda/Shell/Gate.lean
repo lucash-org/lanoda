@@ -1,5 +1,5 @@
 import Lanoda.Shell.Positivity
-/-! The stage with the constructors visible, the names of the recursors, and the choice of the elimination, when each earlier family has no parameters. -/
+/-! The stage with the constructors visible, the names of the recursors, and the choice of the elimination, for a group without nested types. -/
 namespace Lanoda.Shell
 open Kernel Lanoda.Full Lanoda.Full.Form
 variable {W : World} {us : List Nat} {s u : State}
@@ -119,20 +119,20 @@ def RecursorsLoaded (s : State) (start : Int) (types : Nat) (count : Int) : Prop
 
 /-- The four conditions of the fields, the constructors, the names of the recursors, and the elimination. -/
 theorem group_later {V : World} {vs : List Nat}
-    (dv : Definitional V) (inj : Injective V vs) (uniq : Unique V vs) (cons : Conservative V vs) {c start types pcount number name type starts maker form} {recursors : Int} {F : Nat}
+    (dv : Definitional V) (inj : Injective V vs) (uniq : Unique V vs) (cons : Conservative V vs) {c start types pcount number name type starts maker form} {recursors : Int}
     (fv : Drafted V s) (g : Grouped s c us start types pcount number name type) (b : GroupLoaded s types number name starts maker form) (nd : us.Nodup)
     (ty : ∀ j : Nat, j < types → s.array "constantLevels" (name j) = s.array "constantLevels" c)
     (cst : ∀ j, j < types → V.constants (name j) = some ⟨us, type j, none⟩) (tv : ∀ j, j < types → ∃ l, Judge V vs [] (typed (type j) (.sort l)))
     (mst : ∀ j i, j < types → i < number j → V.constants (maker j i) = some ⟨us, form j i, none⟩)
-    (lone : Lone s) (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j)) (ml : MakersLoaded s types number name maker)
+    (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j)) (ml : MakersLoaded s types number name maker)
     (rl : RecursorsLoaded s start types recursors) (e : Begun us s u) (sub : ∀ m ∈ us, m ∈ vs) {T : Typing (plainSetting V vs)}
     (eT : T = typing dv.founded.tight inj uniq cons (plainSetting V vs) (plain_meant V vs)) :
     ∀ p y x Ps l0, 0 < types → Prepared u start types p → GroupRead T T (fun Rs => ∃ S G, Laid V vs Rs S G) (Shared V vs) p y x (u.scalar "stackTop") Ps l0 us types number →
-      (∀ Hs k d, Expanded T x Ps.length types l0 (headsOf (p.array "groupNames") (us.map .param) Ps types) Hs k 0 d → Hs.length ≤ F → ∀ h, Hs[k]? = some h →
+      (∀ Hs k d, Expanded T x Ps.length types l0 (headsOf (p.array "groupNames") (us.map .param) Ps types) Hs k 0 d → Hs.length ≤ types → ∀ h, Hs[k]? = some h →
         ∃ ls ws ks number count ns' t, RowSite T (Limited V vs) x Ps.length h ls ws ks number count ns' t ∧ ∀ Hs (i : Nat) d,
-          Expanded T x Ps.length types l0 (headsOf (p.array "groupNames") (us.map .param) Ps types) Hs k i d → i < number → Hs.length ≤ F →
-          ∃ ns' t, CellSite T (Limited V vs) x Ps.length l0 F Hs (x.array "constructorList" (ks + i)) ls ws ns' t) ∧
-      (∀ v Hs d, Hs.length ≤ F → d ≤ 65535 → FieldsState T x (u.scalar "stackTop") Ps types l0 (headsOf (p.array "groupNames") (us.map .param) Ps types) Hs.length 0 Hs d 0 v →
+          Expanded T x Ps.length types l0 (headsOf (p.array "groupNames") (us.map .param) Ps types) Hs k i d → i < number → Hs.length ≤ types →
+          ∃ ns' t, CellSite T (Limited V vs) x Ps.length l0 types Hs (x.array "constructorList" (ks + i)) ls ws ns' t) ∧
+      (∀ v Hs d, Hs.length ≤ types → d ≤ 65535 → FieldsState T x (u.scalar "stackTop") Ps types l0 (headsOf (p.array "groupNames") (us.map .param) Ps types) Hs.length 0 Hs d 0 v →
         (plainSetting V vs).good (staged v 2) ∧ Carried (plainSetting V vs) (plainSetting V vs) v) ∧
       (∀ q (count : Nat), recursors = count → Beyond ["familyHead", "familyName", "recursorName"] ["familyCount", "currentStage"] x q → ∀ i : Nat, i < count →
         ∃ t, NameSite q (q.array "constructorList" (start + types + i)) t) ∧
@@ -141,10 +141,10 @@ theorem group_later {V : World} {vs : List Nat}
   intro p y x Ps l0 pos pr rd
   have sw := dv.founded.tight
   have lw := dv.founded.lawful vs
-  obtain ⟨gx, ax, dx, pl, o, fams⟩ := group_facts dv inj uniq cons fv g b nd cst tv lone current e sub pr rd
-  have cells := group_cells dv inj uniq cons fv g b nd cst tv lone current e sub pr rd
-  refine ⟨fun Hs k d hi _ h q => ?_, fun v Hs d _ _ st => ⟨?_, .refl _ _⟩, fun q n en bq i hi => ?_, fun v q Hs d gc => ?_⟩
-  · have eh := hi.none o.lone o.own
+  obtain ⟨gx, ax, dx, pl, o, fams⟩ := group_facts dv inj uniq cons fv g b nd cst tv current e sub pr rd
+  have cells := group_cells dv inj uniq cons fv g b nd cst tv current e sub pr rd
+  refine ⟨fun Hs k d hi few h q => ?_, fun v Hs d _ _ st => ⟨?_, .refl _ _⟩, fun q n en bq i hi => ?_, fun v q Hs d gc => ?_⟩
+  · have eh := hi.none (by rw [headsOf_length]; exact few)
     subst eh
     obtain ⟨lt, rfl⟩ := heads_get q
     obtain ⟨t, P, h, st, mt, sh, fr⟩ := fams k lt
@@ -153,14 +153,14 @@ theorem group_later {V : World} {vs : List Nat}
     have pp := fr.parameters
     rw [pr.arrays _ (by decide), e.arrays _ (by decide)] at pp
     refine ⟨us.map .param, locals 0 Ps, starts k, number k, _, us, t, o.row (sw := sw) (inj := inj) (uniq := uniq) (cons := cons) (e := plain_meant V vs) lw (stocked.moved ax) lt
-      ⟨?_, nd, ?_⟩ ⟨?_, ?_, mk.low, mk.small⟩ mt sh rd.few ?_ ?_, fun Hs i d hi lt' _ => ?_⟩
+      ⟨?_, nd, ?_⟩ ⟨?_, ?_, mk.low, mk.small⟩ mt sh rd.few ?_ ?_, fun Hs i d hi lt' few => ?_⟩
     · rw [ax _ (by decide) (by decide), ty k lt]; exact g.levels.grow gx
     · rw [ax _ (by decide) (by decide)]; exact gx.holds h
     · rw [ax _ (by decide) (by decide)]; exact mk.start
     · rw [ax _ (by decide) (by decide)]; exact mk.total
     · rw [ax _ (by decide) (by decide)]; exact kd
     · rw [ax _ (by decide) (by decide)]; exact pp
-    · have eh := hi.none o.lone o.own
+    · have eh := hi.none (by rw [headsOf_length]; exact few)
       subst eh
       obtain ⟨t, P, en, _, _, mt, sh⟩ := cells k i lt lt'
       exact ⟨us, t, o.cell (sw := sw) (inj := inj) (uniq := uniq) (cons := cons) (e := plain_meant V vs) lw (stocked.moved ax) en mt sh⟩
@@ -207,7 +207,7 @@ theorem group_later {V : World} {vs : List Nat}
       by rw [aq "nameText" (by decide) (by decide), aq "textStart" (by decide) (by decide)]; exact ns.start,
       by rw [aq "nameText" (by decide) (by decide), aq "textLength" (by decide) (by decide)]; exact ns.length, ns.real⟩
   · have hi := gc.fields.history
-    have eh := hi.none o.lone o.own
+    have eh := hi.none (by rw [headsOf_length]; exact gc.few)
     subst eh
     have bq := gc.beyond
     have gq : Grow s q := gx.trans bq.grow
@@ -251,12 +251,12 @@ theorem group_later {V : World} {vs : List Nat}
         exact ⟨S, G, f.standing sw, ⟨z, v⟩, fun _ => ⟨z, Z, v, k⟩⟩
       · rw [headsOf_length] at hi
         have cn : x.array "inductiveConstructorCount" (name 0) = number 0 := by rw [ax _ (by decide) (by decide)]; exact mk.total
-        obtain ⟨ns, t2, a2, m2, Fs2, r2, Hs2, G2, en2, lk2, sp2, cs⟩ := hi.all o.lone o.own 0 0 _ _ _ q0 (.inl ⟨pos, by rw [cn]; omega⟩)
+        obtain ⟨ns, t2, a2, m2, Fs2, r2, en2, lk2, sp2, cs⟩ := hi.all (by simp) 0 0 _ _ _ q0 (.inl ⟨pos, by rw [cn]; omega⟩)
         rw [show x.array "inductiveConstructorStart" (name 0) = starts 0 by rw [ax _ (by decide) (by decide)]; exact mk.start] at en2
         obtain rfl := en.names.unique en2.names
         obtain rfl := en.holds.unique en2.holds
         have be := cs.belongs
-        rw [cs.none o.lone (o.current 0 pos) q0, cs.fields.none o.lone, List.append_nil] at be
+        rw [List.append_nil] at be
         obtain ⟨c', ls', vs', ws', p', h', ins, hk, eq⟩ := be
         have hk' := hk.symm.trans q0
         obtain rfl := Option.some.inj hk'
@@ -304,7 +304,7 @@ structure GroupTheory (V : World) (s : State) (c : Nat) (us : List Nat) (types :
   makers : ∀ j i, j < types → i < number j → V.constants (maker j i) = some ⟨us, form j i, none⟩
   drafted : Drafted V s
 
-/-- When the kernel accepts a group whose earlier families have no parameters, the theory with the families and the constructors is ready. -/
+/-- When the kernel accepts a group without nested types, the theory with the families and the constructors is ready. -/
 theorem group_theory (as : Assembled W) (df : Definitional W) (reg : ∀ V, Assembled V → Regularity V) {c start types pcount number name type starts maker form}
     (f : Filed W s) (g : Grouped s c us start types pcount number name type) (b : GroupLoaded s types number name starts maker form)
     (room : s.scalar "walkEpoch" + 2 ^ 32 * s.scalar "fuelLimit" + 2 ^ 58 ≤ 2 ^ 61)
@@ -355,13 +355,13 @@ theorem group_theory (as : Assembled W) (df : Definitional W) (reg : ∀ V, Asse
   exact fun _ _ _ => ⟨av, big.trans big2, fv, known, dv, nd, fun j q => (ty j q).2, cst, tv, mst, fv.toDrafted⟩
 
 /-- The phases of `check_inductive` before `check_recursors`, in a theory that is ready. The rest of the function gets each fact in `rest`. -/
-theorem gate_run_at {V : World} {vs : List Nat} (sub : ∀ m ∈ us, m ∈ vs) {c start types pcount number name type starts maker form} {F M : Nat} {P : State → Prop}
+theorem gate_run_at {V : World} {vs : List Nat} (sub : ∀ m ∈ us, m ∈ vs) {c start types pcount number name type starts maker form} {M : Nat} {P : State → Prop}
     (gt : GroupTheory V s c us types number name type maker form) (inj : Injective V vs) (uniq : Unique V vs) (cons : Conservative V vs) (fire : Firing V vs)
     (g : Grouped s c us start types pcount number name type) (b : GroupLoaded s types number name starts maker form)
     (room : s.scalar "walkEpoch" + 2 ^ 32 * s.scalar "fuelLimit" + 2 ^ 58 ≤ 2 ^ 61)
-    (lone : Lone s) (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
-    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : F * (M + 1) + M ≤ 65535)
-    (recursors : s.array "declarationRecursors" (s.scalar "currentDeclaration") ≤ (F : Int)) (ml : MakersLoaded s types number name maker)
+    (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
+    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : types * (M + 1) + M ≤ 65535)
+    (recursors : s.array "declarationRecursors" (s.scalar "currentDeclaration") ≤ (types : Int)) (ml : MakersLoaded s types number name maker)
     (rl : RecursorsLoaded s start types (s.array "declarationRecursors" (s.scalar "currentDeclaration")))
     {T : Typing (plainSetting V vs)} (eT : T = typing gt.definitional.founded.tight inj uniq cons (plainSetting V vs) (plain_meant V vs))
     (rest : ∀ u, Begun us s u → ∀ p y x v q r Ps l0 Hs d (large : Int), 0 < types → Prepared u start types p →
@@ -398,22 +398,22 @@ theorem gate_run_at {V : World} {vs : List Nat} (sub : ∀ m ∈ us, m ∈ vs) {
   have he : ∀ n, EqualSpec T n := fun n => (C n).others.equal
   have hi : ∀ n, InferSpec T n := fun n => (C n).others.infer
   subst er
-  refine check_inductive_step (T0 := T) (T1 := T) (T2 := T) (start := start) (types := types) (pcount := pcount) (number := number) (starts := starts) (ns := us) (F := F) (M := M)
+  refine check_inductive_step (T0 := T) (T1 := T) (T2 := T) (start := start) (types := types) (pcount := pcount) (number := number) (starts := starts) (ns := us) (M := M)
     K H P K H P P hs hf he hs hf he hi hi hf w (plain_defines dv uniq w.good) g.listed.low g.listed.few (by rw [cu]; exact room)
     (by rw [e.arrays _ (by decide), e.arrays _ (by decide)]; exact g.parameters) g.few
     (by rw [e.arrays _ (by decide), e.arrays _ (by decide), g.first]; exact g.levels.grow gr) sites (fun _ h => h)
     (fun d => by rw [e.arrays _ (by decide)]; exact counts d) size recursors valueless (fun p x y Ps l0 h1 h2 h3 => ⟨enter p x y Ps l0 h1 h2 h3, .refl _ _⟩) b.total made
-    (group_later dv inj uniq cons fv g b nd ty cst tv mst lone stocked current ml rl e sub rfl)
+    (group_later dv inj uniq cons fv g b nd ty cst tv mst stocked current ml rl e sub rfl)
     fun p y x v q r Ps l0 Hs d large pos pr rd cx gc dq ov la m => rest u e p y x v q r Ps l0 Hs d large pos pr rd cx gc dq ov la m
 
 /-- The phases of `check_inductive` before `check_recursors`, in a theory that is ready. The final state is not in the result. -/
-theorem gate_run {V : World} {vs : List Nat} (sub : ∀ m ∈ us, m ∈ vs) {c start types pcount number name type starts maker form} {F M : Nat} {A : Prop}
+theorem gate_run {V : World} {vs : List Nat} (sub : ∀ m ∈ us, m ∈ vs) {c start types pcount number name type starts maker form} {M : Nat} {A : Prop}
     (gt : GroupTheory V s c us types number name type maker form) (inj : Injective V vs) (uniq : Unique V vs) (cons : Conservative V vs) (fire : Firing V vs)
     (g : Grouped s c us start types pcount number name type) (b : GroupLoaded s types number name starts maker form)
     (room : s.scalar "walkEpoch" + 2 ^ 32 * s.scalar "fuelLimit" + 2 ^ 58 ≤ 2 ^ 61)
-    (lone : Lone s) (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
-    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : F * (M + 1) + M ≤ 65535)
-    (recursors : s.array "declarationRecursors" (s.scalar "currentDeclaration") ≤ (F : Int)) (ml : MakersLoaded s types number name maker)
+    (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
+    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : types * (M + 1) + M ≤ 65535)
+    (recursors : s.array "declarationRecursors" (s.scalar "currentDeclaration") ≤ (types : Int)) (ml : MakersLoaded s types number name maker)
     (rl : RecursorsLoaded s start types (s.array "declarationRecursors" (s.scalar "currentDeclaration")))
     {T : Typing (plainSetting V vs)} (eT : T = typing gt.definitional.founded.tight inj uniq cons (plainSetting V vs) (plain_meant V vs))
     (rest : ∀ u, Begun us s u → ∀ p y x v q r Ps l0 Hs d (large : Int), 0 < types → Prepared u start types p →
@@ -422,26 +422,26 @@ theorem gate_run {V : World} {vs : List Nat} (sub : ∀ m ∈ us, m ∈ vs) {c s
       Opened (plainSetting V vs) (u.scalar "stackTop") (rich q) 0 Ps r → (large = 0 ∨ large = 1 ∧ Large T q Ps.length l0 Hs) → ∀ m,
       Runs program m "check_recursors" [large] r fun _ _ => A) {n} :
     Runs program n "check_declaration" [] s fun _ _ => A :=
-  gate_run_at (P := fun _ => A) sub gt inj uniq cons fire g b room lone stocked current counts size recursors ml rl eT
+  gate_run_at (P := fun _ => A) sub gt inj uniq cons fire g b room stocked current counts size recursors ml rl eT
     fun u e p y x v q r Ps l0 Hs d large pos pr rd cx gc dq ov la m => (rest u e p y x v q r Ps l0 Hs d large pos pr rd cx gc dq ov la m).mono fun _ _ a _ => runs_any fun _ _ => a
 
-/-- When the kernel accepts a group whose earlier families have no parameters, each check before `check_recursors` was correct in the theory with the families and the
+/-- When the kernel accepts a group without nested types, each check before `check_recursors` was correct in the theory with the families and the
 constructors. -/
-theorem gate_sound {vs : List Nat} (sub : ∀ m ∈ us, m ∈ vs) (as : Assembled W) (df : Definitional W) (reg : ∀ V, Assembled V → Regularity V) {c start types pcount number name type starts maker form} {F M : Nat}
+theorem gate_sound {vs : List Nat} (sub : ∀ m ∈ us, m ∈ vs) (as : Assembled W) (df : Definitional W) (reg : ∀ V, Assembled V → Regularity V) {c start types pcount number name type starts maker form} {M : Nat}
     (f : Filed W s) (g : Grouped s c us start types pcount number name type) (b : GroupLoaded s types number name starts maker form)
     (room : s.scalar "walkEpoch" + 2 ^ 32 * s.scalar "fuelLimit" + 2 ^ 58 ≤ 2 ^ 61)
     (one : ∀ i j, i < j → j < types → name i ≠ name j) (fresh : ∀ j, j < types → W.constants (name j) = none)
     (apart : ((makerList types number maker form).map Prod.fst).Nodup)
     (new : ∀ j i, j < types → i < number j → (W.families us name type types).constants (maker j i) = none ∧ maker j i < 2 ^ 64)
-    (lone : Lone s) (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
-    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : F * (M + 1) + M ≤ 65535)
-    (recursors : s.array "declarationRecursors" (s.scalar "currentDeclaration") ≤ (F : Int)) (ml : MakersLoaded s types number name maker)
+    (stocked : Stocked s) (current : ∀ j : Nat, j < types → Current s (name j))
+    (counts : ∀ c, s.array "inductiveConstructorCount" c ≤ (M : Int)) (size : types * (M + 1) + M ≤ 65535)
+    (recursors : s.array "declarationRecursors" (s.scalar "currentDeclaration") ≤ (types : Int)) (ml : MakersLoaded s types number name maker)
     (rl : RecursorsLoaded s start types (s.array "declarationRecursors" (s.scalar "currentDeclaration"))) {n} :
     Runs program n "check_declaration" [] s fun _ _ =>
       ∃ u, Begun us s u ∧ GateKnown ((W.families us name type types).declares us (makerList types number maker form)) us vs u start types number := by
   refine Runs.next ((group_theory as df reg f g b room one fresh apart new ml).mono fun _ _ h => h) fun ⟨av, _, _, _, gt⟩ => ?_
   have rv := reg _ av
-  exact gate_run sub gt (rv.injective vs) (rv.unique vs) (rv.conservative vs) (rv.firing vs) g b room lone stocked current counts size recursors ml rl rfl
+  exact gate_run sub gt (rv.injective vs) (rv.unique vs) (rv.conservative vs) (rv.firing vs) g b room stocked current counts size recursors ml rl rfl
     fun u e p y x v q r Ps l0 Hs d large pos pr rd _ gc dq ov la m _ _ _ =>
       ⟨u, e, gt.definitional.founded.tight, rv.injective vs, rv.unique vs, rv.conservative vs, p, y, x, v, q, r, Ps, l0, Hs, d, large, pos, pr, rd, gc, dq, ov, la⟩
 end Lanoda.Shell
