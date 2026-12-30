@@ -3,15 +3,21 @@ import { reject } from "./errors.lsh"
 
 declare -gi formatFlagged
 
+export function refuse_other_flags(family: Record<string, unknown>): boolean {
+  if (( formatFlagged == 1 )); then
+    [[ -z "${family[isReflexive]}" ]] || reject "invalid flags of an inductive type"
+    return 0
+  fi
+  for flag in isImpredicative isK hasProjections hasEta hasLargeElim; do
+    [[ -z "${family[$flag]}" ]] || reject "invalid flags of an inductive type"
+  done
+}
+
 export function require_flags(family: Record<string, unknown>): boolean {
   if (( formatFlagged == 0 )); then
     [[ "${family[isReflexive]}" == true || "${family[isReflexive]}" == false ]] || reject "invalid flags of an inductive type"
-    for flag in isImpredicative isK hasProjections hasEta hasLargeElim; do
-      [[ -z "${family[$flag]}" ]] || reject "invalid flags of an inductive type"
-    done
     return 0
   fi
-  [[ -z "${family[isReflexive]}" ]] || reject "invalid flags of an inductive type"
   for flag in isImpredicative isK hasProjections hasEta hasLargeElim; do
     [[ "${family[$flag]}" == true || "${family[$flag]}" == false ]] || reject "invalid flags of an inductive type"
   done

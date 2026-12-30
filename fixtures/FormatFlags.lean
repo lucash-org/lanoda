@@ -35,3 +35,10 @@ theorem quotientSound {A : Type} {r : A → A → Prop} (a b : A) (h : r a b) : 
 theorem textBytes : "é😀".toByteArray.size = 6 := rfl
 
 theorem textIdentity : "é😀" = "\u00e9😀" := rfl
+
+inductive ConditionalChoice.{u} : Sort u
+  | left : ConditionalChoice
+  | right : ConditionalChoice
+
+theorem conditionalRec (choice : ConditionalChoice.{1}) (P : Prop) (left right : P) : P :=
+  ConditionalChoice.rec (motive := fun _ => P) left right choice

@@ -188,13 +188,15 @@ type Proof = { name: number; type: number; value: number; levelParams: number[];
 type Definition = { name: number; type: number; value: number; levelParams: number[]; all: number[]; safety: string; hints: string | { regular: number } }
 type Opaque = { name: number; type: number; value: number; levelParams: number[]; all: number[]; isUnsafe: boolean }
 type Entry = { name: number; type: number; levelParams: number[]; isUnsafe: boolean }
+type Family = { name: number; type: number; levelParams: number[]; isUnsafe: boolean; isRec?: boolean; isReflexive?: boolean; isImpredicative?: boolean; isK?: boolean; hasProjections?: boolean; hasEta?: boolean; hasLargeElim?: boolean }
+type Recursor = { name: number; type: number; levelParams: number[]; isUnsafe: boolean; k?: boolean }
 type IndexedName = { in: number; str: { pre: number; str: string } } | { in: number; num: { pre: number; i: number } }
 type Level = { il: number; succ: number } | { il: number; param: number } | { il: number; max: number[] } | { il: number; imax: number[] }
 type Atom = { ie: number; sort: number } | { ie: number; bvar: number } | { ie: number; natVal: string } | { ie: number; strVal: string } | { ie: number; const: { name: number; us: number[] } }
 type Compound = { ie: number; app: { fn: number; arg: number } } | { ie: number; lam: Binder } | { ie: number; forallE: Binder } | { ie: number; letE: { name: number; type: number; value: number; body: number; nondep: boolean } }
 type UnsupportedExpr = { ie: number; proj: { typeName: number; idx: number; struct: number } } | { ie: number; mdata: { expr: number; data: Record<string, unknown> } } | { ie: number; byteArrayVal: string }
 type Quotient = { quot: { name: number; levelParams: number[]; type: number; kind: "type" | "ctor" | "lift" | "ind" } }
-type Declaration = { thm: Proof } | { def: Definition } | { opaque: Opaque } | { axiom: Entry } | { inductive: { types: Entry[]; ctors: Entry[]; recs: Entry[] } }
+type Declaration = { thm: Proof } | { def: Definition } | { opaque: Opaque } | { axiom: Entry } | { inductive: { types: Family[]; ctors: Entry[]; recs: Recursor[] } }
 
 function read_record(row: IndexedName | Level | Atom | Compound | Declaration | UnsupportedExpr | Quotient): boolean {
   local tag: string = ""

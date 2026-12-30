@@ -1,5 +1,5 @@
 # typed: strong
-import { require_flags, match_flags, match_known_flags } from "./flags.lsh"
+import { refuse_other_flags, require_flags, match_flags, match_known_flags } from "./flags.lsh"
 import { bounded_family_size, valid_eq_spine, matches_arity } from "./arity.lsh"
 import { in_context, refers_to_field, valid_field } from "./debruijn.lsh"
 import { quotient_complete, allows_quotient_axiom, fresh_declaration, is_allowed_axiom } from "./guards.lsh"
@@ -1237,30 +1237,28 @@ function register_family(payload: string): boolean {
   if (( count == 1 && indexCount == 0 )) && [[ "$alwaysType" == true ]]; then
     certify_positive_container "$identifier" "$family" "${universes[*]}" "${ids[*]}"
   fi
-  if [[ "$alwaysType" == true || "$proposition" == true || "$largeElimination" == true ]]; then
-    local recursors: Record<string, unknown>[] = "${group[recs]}"
-    for recMember in "${recursors[@]}"; do
-      local recEntry: Record<string, unknown> = "$recMember"
-      if [[ "${names[${recEntry[name]}]}" == "$name.rec" ]]; then
-        local recLevels: number[] = "${recEntry[levelParams]}"
-        if (( formatFlagged == 1 )); then
-          local eliminationOffset: number = 0
-          if [[ "$largeElimination" == true ]]; then
-            eliminationOffset=1
-          fi
-          register_generic_rec "$recMember" "$identifier" "$count" "$indexCount" "$eliminationOffset" "${ids[*]}"
-        elif [[ "$alwaysType" == true || "$proposition" == false ]]; then
-          register_generic_rec "$recMember" "$identifier" "$count" "$indexCount" 1 "${ids[*]}"
-        elif [[ "${#recLevels[@]}" == "${#universes[@]}" ]]; then
-          register_generic_rec "$recMember" "$identifier" "$count" "$indexCount" 0 "${ids[*]}"
-        elif [[ "$largeElimination" == true ]]; then
-          register_generic_rec "$recMember" "$identifier" "$count" "$indexCount" 1 "${ids[*]}"
-        else
-          reject "unsupported large elimination for $name"
+  local recursors: Record<string, unknown>[] = "${group[recs]}"
+  for recMember in "${recursors[@]}"; do
+    local recEntry: Record<string, unknown> = "$recMember"
+    if [[ "${names[${recEntry[name]}]}" == "$name.rec" ]]; then
+      local recLevels: number[] = "${recEntry[levelParams]}"
+      if (( formatFlagged == 1 )); then
+        local eliminationOffset: number = 0
+        if [[ "$largeElimination" == true ]]; then
+          eliminationOffset=1
         fi
+        register_generic_rec "$recMember" "$identifier" "$count" "$indexCount" "$eliminationOffset" "${ids[*]}"
+      elif [[ "$alwaysType" == true || ( "$proposition" == false && "$largeElimination" == true ) ]]; then
+        register_generic_rec "$recMember" "$identifier" "$count" "$indexCount" 1 "${ids[*]}"
+      elif [[ "${#recLevels[@]}" == "${#universes[@]}" ]]; then
+        register_generic_rec "$recMember" "$identifier" "$count" "$indexCount" 0 "${ids[*]}"
+      elif [[ "$largeElimination" == true ]]; then
+        register_generic_rec "$recMember" "$identifier" "$count" "$indexCount" 1 "${ids[*]}"
+      else
+        reject "unsupported large elimination for $name"
       fi
-    done
-  fi
+    fi
+  done
   # Only nonrecursive, nonindexed singleton constructors may project.
   # Exact Prop families expose only the independently checked proof prefix.
   # Conditional sorts and data fields of propositions remain unsupported.
@@ -1296,6 +1294,7 @@ function verify_inductive(payload: string): boolean {
   local base: Record<string, unknown> = "${types[0]}"
   local identifier: number = "${base[name]}"
   check_recursor_names "${names[identifier]}" "${base[numNested]:-0}" "${group[recs]}"
+  refuse_other_flags "${types[0]}"
   case "${names[identifier]}" in
     Nat|Eq|True|False|Bool|And|Iff|Nonempty|OfNat)
       if (( formatFlagged == 1 )); then

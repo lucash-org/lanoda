@@ -14,7 +14,7 @@ function check_edit(file: string, change: string, status: number, reason: string
     run -0 { lucash bin/lanoda.lsh "$scratch" }
     expect "$output" to-contain "$reason"
   else
-    run -1 { lucash bin/lanoda.lsh "$scratch" }
+    run "-$status" { lucash bin/lanoda.lsh "$scratch" }
     expect "$stderr" to-contain "$reason"
   fi
   rm -f "$scratch"
@@ -102,4 +102,45 @@ done
 
 it "uses the quotient signature of the format" do
   check_edit format-quotientLift '1s/"format":{"version":"3.2.0"}/"format":{"version":"3.1.0"}/;s/"hasEta":[a-z]*,//;s/"hasLargeElim":[a-z]*,//;s/"hasProjections":[a-z]*,//;s/"isImpredicative":[a-z]*,"isK":[a-z]*,"isRec":\([a-z]*\),/"isRec":\1,"isReflexive":false,/' 1 "wrong quotient universe"
+done
+
+it "checks a recursor of a family that can be a proposition" do
+  for file in family-conditionalRec format-conditionalRec; do
+    run -0 { lucash bin/lanoda.lsh "fixtures/$file.ndjson" }
+    expect "$output" to-contain "Checked 1 theorem(s), 0 axiom assumption(s)"
+  done
+done
+
+it "refuses a wrong recursor type of a family that can be a proposition" do
+  for file in family-conditionalRec format-conditionalRec; do
+    check_edit "$file" '/"inductive"/s/,"type":[0-9]*}\],"types"/,"type":0}],"types"/' 1 "wrong generic recursor signature"
+  done
+done
+
+it "refuses large elimination of a family that can be a proposition" do
+  local change: string = '/"inductive"/s/\("k":false,"levelParams":\[\)/\16,/'
+  check_edit family-conditionalRec "$change" 1 "unsupported large elimination"
+  check_edit format-conditionalRec "$change" 1 "invalid generic recursor universes"
+done
+
+it "refuses a flag of format 3.2.0 for a known family of format 3.1.0" do
+  check_edit eq_refl '/"inductive"/s/"isReflexive":false/"isK":true,"isReflexive":false/' 1 "invalid flags"
+done
+
+it "refuses a flag that is a text" do
+  check_edit format-choiceProof '/"inductive"/s/"isK":false/"isK":"false"/' 2 'argument 1 of `read_record` must be'
+  check_edit format-conjunctionMajor '/"inductive"/s/"hasEta":true/"hasEta":"true"/' 2 'argument 1 of `read_record` must be'
+  check_edit eq_refl '/"inductive"/s/"isReflexive":false/"isReflexive":"false"/' 2 'argument 1 of `read_record` must be'
+done
+
+it "refuses a flag without a value" do
+  for value in null '""'; do
+    check_edit format-choiceProof "/\"inductive\"/s/\"isK\":false/\"isK\":false,\"isReflexive\":$value/" 2 'argument 1 of `read_record` must be'
+    check_edit eq_refl "/\"inductive\"/s/\"isReflexive\":false/\"isReflexive\":false,\"isK\":$value/" 2 'argument 1 of `read_record` must be'
+  done
+done
+
+it "refuses metadata of a family or a recursor that is a text" do
+  check_edit format-choiceProof '/"inductive"/s/"isRec":false/"isRec":"false"/' 2 'argument 1 of `read_record` must be'
+  check_edit format-choiceProof '/"inductive"/s/"k":false/"k":"false"/' 2 'argument 1 of `read_record` must be'
 done
