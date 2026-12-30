@@ -5,7 +5,7 @@ import { node } from "./expr.lsh"
 import { equal_levels } from "./levels.lsh"
 
 declare -ga quotientTokens signatures parameters
-declare -gi quotientStage resultId
+declare -gi formatFlagged quotientStage resultId
 
 # The four primitive signatures from Lean 4.34.0 Init/Prelude.lean's
 # init_quot. Compare structure (de Bruijn indices), not supplied proof text.
@@ -23,6 +23,14 @@ function quotient_level(index: number, u: string, v: string): boolean {
       else
         reject "wrong quotient universe"
       fi
+      ;;
+    max)
+      (( formatFlagged == 1 )) || reject "wrong quotient universe"
+      local one: number = "${levelLeft[index]}"
+      local other: number = "${levelRight[index]}"
+      [[ "${levelKind[one]}" == succ && "${levelLeft[one]}" == 0 &&
+         "${levelKind[other]}" == param && "${levelLeft[other]}" == "$u" ]] || reject "wrong quotient universe"
+      quotientTokens+=(1u)
       ;;
     *) reject "wrong quotient universe" ;;
   esac
@@ -63,6 +71,9 @@ export function register_quotient(entry: Record<string, unknown>): boolean {
     0:Quot)
       requiredKind=type
       expected="forallE sort u forallE forallE bvar 0 forallE bvar 1 sort 0 sort u"
+      if (( formatFlagged == 1 )); then
+        expected="${expected% u} 1u"
+      fi
       ;;
     1:Quot.mk)
       requiredKind=ctor

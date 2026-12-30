@@ -1,5 +1,5 @@
 # typed: strong
-declare -gi parameterBase=0 parameterCount=0 familyCount=0 originalCount=0 familyLevel=0 matchedFamily=0 motiveBase=0 minorBase=0 familyUniverses=0 eliminationLevel=0 recursiveSeen=0 reflexiveSeen=0
+declare -gi parameterBase=0 parameterCount=0 familyCount=0 originalCount=0 familyLevel=0 matchedFamily=0 motiveBase=0 minorBase=0 familyUniverses=0 eliminationLevel=0 recursiveSeen=0 reflexiveSeen=0 impredicative=0
 declare -ga familyHead familyName recursorName groupNames
 
 function occurs_walk(term: number): boolean {
@@ -212,6 +212,46 @@ function open_nested_indices(family: number): boolean {
   return 0
 }
 
+function check_shared_flags(name: number): boolean {
+  local shared: number = "$((flagImpredicative | flagLarge))"
+  (( (inductiveFlags[name] & shared) == (inductiveFlags[groupNames[0]] & shared) )) || reject "flags of the inductive group differ"
+  has_flag "$name" "$flagImpredicative" || return 0
+  equal_levels "$familyLevel" "$zeroLevel" || reject "impredicative family is not a proposition"
+  (( impredicative = 1 ))
+  return 0
+}
+
+function check_family_flags(family: number): boolean {
+  local name: number = "$((familyName[family]))"
+  local constructors: number = "$((inductiveConstructorCount[name]))"
+  if has_flag "$name" "$flagSingleton"; then
+    (( familyCount == 1 && constructors == 1 )) || reject "K is not permitted"
+    (( constructorFields[constructorList[inductiveConstructorStart[name]]] == 0 )) || reject "K is not permitted"
+    equal_levels "$familyLevel" "$zeroLevel" || reject "K is not permitted"
+  fi
+  if has_flag "$name" "$flagProjections"; then
+    (( constructors == 1 && inductiveIndices[name] == 0 && impredicative == 0 )) || reject "projections are not permitted"
+  fi
+  (( family < originalCount )) || return 0
+  if has_flag "$name" "$flagEta"; then
+    has_flag "$name" "$flagProjections" || reject "eta is not permitted"
+    (( recursiveSeen == 0 )) || reject "eta is not permitted"
+  fi
+  return 0
+}
+
+function check_large_elimination(): boolean {
+  local name: number = "$((familyName[0]))"
+  has_flag "$name" "$flagLarge" || return 1
+  (( impredicative == 0 )) || reject "large elimination is not permitted"
+  level_never_zero "$familyLevel" && return 0
+  (( familyCount == 1 && inductiveConstructorCount[name] <= 1 )) || reject "large elimination is not permitted"
+  (( inductiveConstructorCount[name] == 0 )) && return 0
+  has_flag "$name" "$flagSingleton" && return 0
+  has_flag "$name" "$flagEta" || reject "large elimination is not permitted"
+  return 0
+}
+
 function check_family_type(position: number): boolean {
   local name: number = "$((groupNames[position]))"
   local type: number = "$((constantType[name]))"
@@ -246,6 +286,9 @@ function check_family_type(position: number): boolean {
   else
     equal_levels "$familyLevel" "$((nodeLeft[result]))" || reject "family universes differ"
   fi
+  if (( flagged == 1 )); then
+    check_shared_flags "$name"
+  fi
   return 0
 }
 
@@ -272,7 +315,9 @@ function check_constructor_fields(name: number, family: number): boolean {
   local type: number = 0
   local count: number = 0
   local proposition: number = 0
-  if equal_levels "$familyLevel" "$zeroLevel"; then
+  if (( flagged == 1 )); then
+    (( proposition = impredicative ))
+  elif equal_levels "$familyLevel" "$zeroLevel"; then
     (( proposition = 1 ))
   fi
   instantiate_family_member "$name" "$family"
@@ -318,6 +363,10 @@ function eliminates_to_sorts(): boolean {
   local type: number = 0
   local index: number = 0
   local verdict: number = 1
+  if (( flagged == 1 )); then
+    check_large_elimination && return 0
+    return 1
+  fi
   level_never_zero "$familyLevel" && return 0
   (( familyCount == 1 && inductiveConstructorCount[family] <= 1 )) || return 1
   (( inductiveConstructorCount[family] == 0 )) && return 0
@@ -486,12 +535,15 @@ function check_rule(rule: number, name: number, family: number, minor: number, l
   return 0
 }
 
-function check_recursor_type(family: number, minors: number): boolean {
+function check_recursor_type(family: number, minors: number, large: number): boolean {
   local name: number = "$((recursorName[family]))"
   local owner: number = "$((familyName[family]))"
   local base: number = "$stackTop"
   local type: number = 0
   local count: number = "$((inductiveConstructorCount[owner]))"
+  if (( flagged == 1 && large == 0 )); then
+    (( count = 0 ))
+  fi
   (( recursorParameters[name] == parameterCount && recursorIndices[name] == inductiveIndices[owner] && recursorMotives[name] == familyCount && recursorMinors[name] == minors && recursorRuleCount[name] == count )) || reject "recursor metadata mismatch"
   open_indices "$family"
   apply_stack "$((familyHead[family]))" "$base" "$((stackTop - base))"
@@ -569,12 +621,16 @@ function check_recursors(large: number): boolean {
     if (( proposition == 1 && constructorFields[constructorList[inductiveConstructorStart[owner]]] == 0 )); then
       (( singleton = 1 ))
     fi
+    if (( flagged == 1 )); then
+      (( singleton = inductiveFlags[owner] & flagSingleton ? 1 : 0 ))
+    fi
   fi
   for (( family = 0; family < familyCount; family++ )); do
     (( first = recursorName[family] ))
     (( constantLevels[first] == names && recursorSingleton[first] == singleton )) || reject "recursor metadata mismatch"
-    check_recursor_type "$family" "$minors"
+    check_recursor_type "$family" "$minors" "$large"
   done
+  (( flagged == 0 || large == 1 )) || return 0
   (( index = 0, currentStage = 3 ))
   for (( family = 0; family < familyCount; family++ )); do
     check_recursor_rules "$family" "$levels" "$index"
@@ -630,7 +686,7 @@ function check_inductive(start: number, types: number, recursors: number): boole
   for (( position = 0; position < types; position++ )); do
     (( groupNames[position] = constructorList[start + position] ))
   done
-  (( parameterBase = stackTop, familyCount = 0, originalCount = types, recursiveSeen = 0, reflexiveSeen = 0, familyUniverses = constantLevels[groupNames[0]], parameterCount = inductiveParameters[groupNames[0]] ))
+  (( parameterBase = stackTop, familyCount = 0, originalCount = types, recursiveSeen = 0, reflexiveSeen = 0, impredicative = 0, familyUniverses = constantLevels[groupNames[0]], parameterCount = inductiveParameters[groupNames[0]] ))
   for (( position = 0; position < types; position++ )); do
     check_family_type "$position"
   done
@@ -664,9 +720,14 @@ function check_inductive(start: number, types: number, recursors: number): boole
   done
   for (( position = 0; position < types; position++ )); do
     (( inductiveRecursive[groupNames[position]] == recursiveSeen )) || reject "recursive flag mismatch"
-    (( inductiveReflexive[groupNames[position]] == reflexiveSeen )) || reject "reflexive flag mismatch"
+    (( flagged == 1 || inductiveFlags[groupNames[position]] == reflexiveSeen )) || reject "reflexive flag mismatch"
     (( inductiveNested[groupNames[position]] == familyCount - types )) || reject "nested count mismatch"
   done
+  if (( flagged == 1 )); then
+    for (( family = 0; family < familyCount; family++ )); do
+      check_family_flags "$family"
+    done
+  fi
   (( currentStage = 2 ))
   (( recursors == familyCount )) || reject "wrong recursor count"
   for (( position = 0; position < recursors; position++ )); do

@@ -1,4 +1,7 @@
 lineBytes u8 0 window
+unknownDepth u32 8 scratch
+unknownStart u32 8 scratch
+unknownLength u32 8 scratch
 textBytes u8 30 frozen
 textStart u32 24 frozen
 textLength u32 24 frozen
@@ -53,7 +56,7 @@ inductiveParameters u32 26 frozen
 inductiveConstructorStart u32 26 frozen
 inductiveConstructorCount u32 26 frozen
 inductiveRecursive u8 26 frozen
-inductiveReflexive u8 26 frozen
+inductiveFlags u8 26 frozen
 inductiveNested u32 26 frozen
 constructorInductive u32 26 frozen
 constructorIndex u32 26 frozen

@@ -4,6 +4,7 @@ import { spend } from "./budget.lsh"
 import { is_allowed_axiom } from "./guards.lsh"
 
 declare -ga axiomTokens
+declare -gi formatFlagged
 
 # Serialize only the kernel expression shapes present in the three pinned
 # Lean 4.34.0 signatures (Init/Core.lean and Init/Prelude.lean). Binder names
@@ -21,6 +22,14 @@ function describe_level(index: number, universe: string): boolean {
     param)
       [[ -n "$universe" && "${levelLeft[index]}" == "$universe" ]] || reject "wrong axiom universe"
       axiomTokens+=(u)
+      ;;
+    max)
+      (( formatFlagged == 1 )) || reject "wrong axiom universe"
+      local one: number = "${levelLeft[index]}"
+      local other: number = "${levelRight[index]}"
+      [[ "${levelKind[one]}" == succ && "${levelLeft[one]}" == 0 && -n "$universe" &&
+         "${levelKind[other]}" == param && "${levelLeft[other]}" == "$universe" ]] || reject "wrong axiom universe"
+      axiomTokens+=(1u)
       ;;
     *) reject "wrong axiom universe" ;;
   esac
@@ -67,6 +76,9 @@ export function verify_axiom_signature(name: string, index: number, universes: s
     Quot.sound)
       [[ "$universes" =~ ^[1-9][0-9]*$ ]] || reject "wrong universe parameters for axiom $name"
       expected="forallE sort u forallE forallE bvar 0 forallE bvar 1 sort 0 forallE bvar 1 forallE bvar 2 forallE app app bvar 2 bvar 1 bvar 0 app app app const Eq u app app const Quot u bvar 4 bvar 3 app app app const Quot.mk u bvar 4 bvar 3 bvar 2 app app app const Quot.mk u bvar 4 bvar 3 bvar 1"
+      if (( formatFlagged == 1 )); then
+        expected="${expected/const Eq u/const Eq 1u}"
+      fi
       ;;
   esac
   axiomTokens=()

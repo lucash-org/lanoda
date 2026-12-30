@@ -12,7 +12,7 @@ import { check_dag_order, valid_header, valid_projection, has_declarations } fro
 
 declare -ga names levelKind levelLeft levelRight levelHasParams kind first second third freeDepth exprHasParams declarations declarationLines
 declare -gA nameIds generatedNodes rewriteResults normalResults generatedLevels levelEqualities conversionResults inferredTypes
-declare -gi batchedAppCount lineNumber nextExprId nodeCacheCount rewriteCacheCount normalCacheEnabled normalCacheCount conversionCacheCount nextLevelId levelCacheCount levelEqualityCount certifiedNatBle certifiedNatAdd certifiedNatMul certifiedNatPow inferCacheCount
+declare -gi formatFlagged batchedAppCount lineNumber nextExprId nodeCacheCount rewriteCacheCount normalCacheEnabled normalCacheCount conversionCacheCount nextLevelId levelCacheCount levelEqualityCount certifiedNatBle certifiedNatAdd certifiedNatMul certifiedNatPow inferCacheCount
 
 function invalid(reason: string): boolean {
   reject "line $lineNumber: $reason"
@@ -188,30 +188,35 @@ type Proof = { name: number; type: number; value: number; levelParams: number[];
 type Definition = { name: number; type: number; value: number; levelParams: number[]; all: number[]; safety: string; hints: string | { regular: number } }
 type Opaque = { name: number; type: number; value: number; levelParams: number[]; all: number[]; isUnsafe: boolean }
 type Entry = { name: number; type: number; levelParams: number[]; isUnsafe: boolean }
+type Family = { name: number; type: number; levelParams: number[]; isUnsafe: boolean; isRec?: boolean; isReflexive?: boolean; isImpredicative?: boolean; isK?: boolean; hasProjections?: boolean; hasEta?: boolean; hasLargeElim?: boolean }
+type Recursor = { name: number; type: number; levelParams: number[]; isUnsafe: boolean; k?: boolean }
 type IndexedName = { in: number; str: { pre: number; str: string } } | { in: number; num: { pre: number; i: number } }
 type Level = { il: number; succ: number } | { il: number; param: number } | { il: number; max: number[] } | { il: number; imax: number[] }
 type Atom = { ie: number; sort: number } | { ie: number; bvar: number } | { ie: number; natVal: string } | { ie: number; strVal: string } | { ie: number; const: { name: number; us: number[] } }
 type Compound = { ie: number; app: { fn: number; arg: number } } | { ie: number; lam: Binder } | { ie: number; forallE: Binder } | { ie: number; letE: { name: number; type: number; value: number; body: number; nondep: boolean } }
-type UnsupportedExpr = { ie: number; proj: { typeName: number; idx: number; struct: number } } | { ie: number; mdata: { expr: number; data: Record<string, unknown> } }
+type UnsupportedExpr = { ie: number; proj: { typeName: number; idx: number; struct: number } } | { ie: number; mdata: { expr: number; data: Record<string, unknown> } } | { ie: number; byteArrayVal: string }
 type Quotient = { quot: { name: number; levelParams: number[]; type: number; kind: "type" | "ctor" | "lift" | "ind" } }
-type Declaration = { thm: Proof } | { def: Definition } | { opaque: Opaque } | { axiom: Entry } | { inductive: { types: Entry[]; ctors: Entry[]; recs: Entry[] } }
+type Declaration = { thm: Proof } | { def: Definition } | { opaque: Opaque } | { axiom: Entry } | { inductive: { types: Family[]; ctors: Entry[]; recs: Recursor[] } }
 
 function read_record(row: IndexedName | Level | Atom | Compound | Declaration | UnsupportedExpr | Quotient): boolean {
   local tag: string = ""
+  local indices: number = 0
   for key in "${!row[@]}"; do
     case "$key" in
-      in|il|ie) continue ;;
+      in|il|ie) indices=$((indices+1)) ;;
+      str|num|succ|param|max|imax|sort|bvar|natVal|strVal|byteArrayVal|const|app|lam|forallE|letE|proj|mdata|def|thm|opaque|axiom|inductive|quot)
+        [[ -z "$tag" ]] || invalid "ambiguous record"
+        tag="$key"
+        ;;
     esac
-    [[ -z "$tag" ]] || invalid "ambiguous record"
-    tag="$key"
   done
   [[ -n "$tag" ]] || invalid "missing record tag"
-  if [[ "${#row[@]}" == 1 ]]; then
+  if (( indices == 0 )); then
     case "$tag" in
       def|thm|opaque|axiom|inductive|quot) read_declaration "$tag" "${row[$tag]}"; return ;;
     esac
   fi
-  [[ "${#row[@]}" == 2 ]] || invalid "unsupported record $tag"
+  (( indices == 1 )) || invalid "bad indexed record"
   if [[ -n "${row[in]}" && ( "$tag" == str || "$tag" == num ) ]]; then
     read_name "${row[in]}" "$tag" "${row[$tag]}"
   elif [[ -n "${row[il]}" ]]; then
@@ -233,11 +238,19 @@ function read_record(row: IndexedName | Level | Atom | Compound | Declaration | 
 function header(row: { meta: { format: { version: string }; lean: { version: string; githash: string }; exporter: { name: string; version: string } } }): boolean {
   local metadata: Record<string, unknown> = "${row[meta]}"
   local format: Record<string, string> = "${metadata[format]}"
-  valid_header "${#row[@]}" "${format[version]}" || invalid "expected Lean NDJSON 3.1.0"
+  valid_header "${#row[@]}" "${format[version]}" || invalid "expected Lean NDJSON 3.1.0 or 3.2.0"
+  formatFlagged=0
+  if [[ "${format[version]}" == 3.2.0 ]]; then
+    formatFlagged=1
+  fi
 }
 
 export function parse_export(path: string): boolean {
   [[ -f "$path" && -r "$path" ]] || reject "cannot read $path"
+  local fileSize: number = "$(wc -c < "$path")"
+  local textSize: number = "$(tr -d '\000' < "$path" | wc -c)"
+  local decodedSize: number = 0
+  (( textSize == fileSize )) || reject "invalid text encoding"
   if [[ "$parserPackedNative" == 1 ]]; then reset_packed_terms; fi
   names=("")
   nameIds=()
@@ -285,6 +298,7 @@ export function parse_export(path: string): boolean {
   fi
   while IFS= read -r line || [[ -n "$line" ]]; do
     (( ++lineNumber ))
+    decodedSize=$((decodedSize + ${#line} + 1))
     if (( lineNumber == 1 )); then
       header "$line"
     elif [[ "$batchMode" == true && "$line" =~ $appRecordPattern ]]; then
@@ -305,6 +319,10 @@ export function parse_export(path: string): boolean {
       read_record "$line"
     fi
   done < "$path" || reject "read failed"
+  if [[ -n "$(tail -c 1 "$path")" ]]; then
+    decodedSize=$((decodedSize - 1))
+  fi
+  (( decodedSize == fileSize )) || reject "invalid text encoding"
   if (( batchRows > 0 )); then
     flush_application_batch "$batch" "$batchRows"
   fi
