@@ -10,7 +10,7 @@ const highBits: number = -9187201950435737472
 declare -gi frozen=0 lineStart=0 lineLimit=0 outputStream=1 outputLength=0 workerFault=0
 declare -gi inputFile=0 inputPosition=0 inputAt=131072 inputEnd=131072 inputCount=1
 declare -gi nodeLow=0 nodeSpan=536870912 pairLow=0 pairSpan=268435456 levelLow=0 levelSpan=67108864
-declare -gi naturalLow=0 naturalSpan=16777216 limbLow=0 limbSpan=16777216
+declare -gi naturalLow=0 naturalSpan=67108864 limbLow=0 limbSpan=67108864
 declare -ga hostBytes literalBytes
 
 function flush_output(): boolean {
