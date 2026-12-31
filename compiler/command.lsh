@@ -86,6 +86,14 @@ function emit_text_test(text: string): boolean {
     localIndex['text address']="$localCount"
     new_local
   fi
+  if [[ -z "${localIndex['text cursor']:-}" ]]; then
+    localIndex['text cursor']="$localCount"
+    new_local
+  fi
+  get_scalar cursor
+  emit_index '\x21' "${localIndex['text cursor']}"
+  emit_function skip_space 0
+  emit '\x1a'
   get_scalar cursor
   emit '\x42\x00\x59'
   emit_constant "${#text}"
@@ -109,7 +117,10 @@ function emit_text_test(text: string): boolean {
   set_scalar cursor
   emit '\x41\x01'
   while (( parts >= 0 )); do
-    emit '\x05\x41\x00\x0b'
+    emit '\x05'
+    emit_index '\x20' "${localIndex['text cursor']}"
+    set_scalar cursor
+    emit '\x41\x00\x0b'
     (( parts -= 1 ))
   done
   return 0

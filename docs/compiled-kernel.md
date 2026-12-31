@@ -243,8 +243,9 @@ above the limit of Lean. The kernel now refuses all of these.
 ## Limits
 
 - The kernel refuses unsafe and partial declarations.
-- The parser accepts the fields in any order, but it refuses spaces between the
-  JSON tokens. See [the export formats](export-format.md).
+- The parser accepts the fields in any order. It accepts the insignificant
+  whitespace of RFC 8259 between JSON tokens: space, tab, line feed and
+  carriage return. See [the export formats](export-format.md).
 - In format 3.2.0, the kernel refuses some equalities that Lean 4.38 accepts.
   Examples are eta for functions into a unit-like type, and eta for a
   constructor or a recursor without all its arguments.
