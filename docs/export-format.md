@@ -102,6 +102,9 @@ the level `max 1 u`.
 
 - The order of the fields in an object has no meaning. The arena files use many
   different orders.
+- Insignificant JSON whitespace may appear between tokens. RFC 8259 names four
+  bytes: space, tab, line feed and carriage return. A space after a colon is
+  valid. Whitespace inside a string is part of the string.
 - A JSON text can contain escapes. The version `"\u0033.2.0"` is the same as
   `"3.2.0"`.
 - An object must not contain the same field two times.
@@ -138,7 +141,7 @@ The two checkers have these differences:
 
 | Item | Compiled kernel | Interpreted checker |
 |---|---|---|
-| Spaces between the JSON tokens | Refused | Permitted |
+| Spaces between the JSON tokens | Permitted | Permitted |
 | Repeated field in one object | Refused | The last value applies |
 | Escape in a field name | Refused | Permitted |
 | Escape in a fixed value, for example `"safe"` or `"default"` | Refused | Permitted |

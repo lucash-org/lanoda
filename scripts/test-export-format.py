@@ -188,8 +188,9 @@ def check_unknown_values(suite):
 
     for value in ("0", "-0", "1.5", "1e9", "-2.5E-3", '"\\u00e9\\n"', "[]", "{}", "[1,2]", '{"a":1,"b":[true,false,null]}', "[" * 40 + "]" * 40):
         suite.expect(f"unknown value {value[:20]}", with_line(f'{{"in":1,"str":{{"pre":0,"str":"first","future":{value}}}}}'))
-    for value in ("", "01", "1.", ".5", "+1", "1e", "-", "tru", "True", "nul", "'a'", '"', '"\\x"', '"\\ud800"', '"\t"', "[1,]", "[,1]", "[1 2]", "[", '{"a"}', '{"a":}', '{"a":1,}', "{a:1}", '{"a":1 "b":2}', "[}", "NaN", "0x1", "[" * 100 + "]" * 100, "1 "):
+    for value in ("", "01", "1.", ".5", "+1", "1e", "-", "tru", "True", "nul", "'a'", '"', '"\\x"', '"\\ud800"', '"\t"', "[1,]", "[,1]", "[1 2]", "[", '{"a"}', '{"a":}', '{"a":1,}', "{a:1}", '{"a":1 "b":2}', "[}", "NaN", "0x1", "[" * 100 + "]" * 100):
         suite.expect(f"malformed unknown value {value[:20]}", with_line(f'{{"in":1,"str":{{"pre":0,"str":"first","future":{value}}}}}'), "")
+    suite.expect("unknown value with a trailing space", with_line('{"in":1,"str":{"pre":0,"str":"first","future":1 }}'))
     suite.expect("unknown value that is not UTF-8", ("\n".join(with_line('{"in":1,"str":{"pre":0,"str":"first","future":"@"}}').lines) + "\n").encode().replace(b"@", b"\xff"), "invalid text encoding")
     for label, value in (
         ("two unknown fields in a nested object", '{"a":1,"a":1}'),
