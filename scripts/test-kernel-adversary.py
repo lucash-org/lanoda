@@ -348,7 +348,7 @@ def check_declarations(suite):
     suite.expect("new axiom", case, "disallowed axiom")
     case = fresh()
     case.axiom("sorryAx", falsity)
-    suite.expect("sorry axiom", case, "disallowed axiom")
+    suite.expect("sorry axiom", case, "wrong primitive universes")
     for name in ("propext", "Classical.choice", "Quot.sound"):
         case = fresh()
         case.axiom(name, falsity)

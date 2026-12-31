@@ -149,12 +149,12 @@ export function names_quotient(known: number): boolean
 }
 
 export function permitted_axiom(known: number): boolean
-  ensures result == (known == 40 || known == 42 || known == 43)
+  ensures result == (known == 40 || known == 42 || known == 43 || known == 50)
 {
-  if (known != 40 && known != 42 && known != 43) {
-    return 1
+  if (known == 40 || known == 42 || known == 43 || known == 50) {
+    return 0
   }
-  return 0
+  return 1
 }
 
 export function names_axiom(known: number): boolean
