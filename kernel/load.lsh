@@ -320,17 +320,20 @@ function skip_digits(): boolean {
 
 function skip_number(): boolean {
   skip_space
-  at_text '-'
+  if (( cursor < lineLength && lineBytes[cursor] == 45 )); then
+    (( cursor += 1 ))
+  fi
   local start: number = "$cursor"
   skip_digits
   canonical_digits "$((lineBytes[start]))" "$((cursor - start))" || reject "number has a leading zero"
-  if at_text '.'; then
+  if (( cursor < lineLength && lineBytes[cursor] == 46 )); then
+    (( cursor += 1 ))
     skip_digits
   fi
   if (( cursor < lineLength && (lineBytes[cursor] == 101 || lineBytes[cursor] == 69) )); then
     (( cursor += 1 ))
-    if ! at_text '+'; then
-      at_text '-'
+    if (( cursor < lineLength && (lineBytes[cursor] == 43 || lineBytes[cursor] == 45) )); then
+      (( cursor += 1 ))
     fi
     skip_digits
   fi
