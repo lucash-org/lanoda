@@ -244,6 +244,9 @@ above the limit of Lean. The kernel now refuses all of these.
 ## Limits
 
 - The kernel refuses unsafe and partial declarations.
+- Limb tables hold 2^26 entries. A binder bound and a free-variable index are
+  32-bit values. Node tables stay at 2^29 entries, because a 32-bit node table
+  of 2^30 entries already fills one Wasm memory.
 - The parser accepts the fields in any order. It accepts the insignificant
   whitespace of RFC 8259 between JSON tokens: space, tab, line feed and
   carriage return. See [the export formats](export-format.md).

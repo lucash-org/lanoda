@@ -230,7 +230,7 @@ def interpret(body, folder):
 
 
 FAULTS = {
-    "narrow value": ("(( nodeBound[1] = 65536 ))", "value 65536 does not fit in nodeBound"),
+    "narrow value": ("(( nodeBound[1] = 4294967296 ))", "value 4294967296 does not fit in nodeBound"),
     "negative value": ("(( nodeLeft[1] = -1 ))", "value -1 does not fit in nodeLeft"),
     "index after the end": ("(( nodeBound[1 << 40] = 1 ))", "array index 1099511627776 is out of bounds for nodeBound"),
     "first index after the end": ("(( nodeBound[1 << 29] = 1 ))", "array index 536870912 is out of bounds for nodeBound"),
@@ -244,7 +244,7 @@ FAULTS = {
     "cache store before the workers": ("(( inferChecked[1] = 1 ))", "a store at the wrong time to inferChecked"),
 }
 WORKER_FAULTS = {
-    "narrow value in a worker": ("(( nodeBound[nodeCount] = 65536 ))", "value 65536 does not fit in nodeBound"),
+    "narrow value in a worker": ("(( nodeBound[nodeCount] = 4294967296 ))", "value 4294967296 does not fit in nodeBound"),
     "loaded table in a worker": ("(( constantType[1] = 1 ))", "a store at the wrong time to constantType"),
     "loaded expression in a worker": ("(( nodeLeft[0] = 1 ))", "array index 0 is out of bounds for nodeLeft"),
     "expression of another worker": ("(( nodeLeft[nodeLow + nodeSpan] = 1 ))", "is out of bounds for nodeLeft"),

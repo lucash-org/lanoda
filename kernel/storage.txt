@@ -13,8 +13,8 @@ exportNode u32 29 frozen
 nodeTag u8 29 region node
 nodeLeft u32 29 region node
 nodeRight u32 29 region node
-nodeBound u16 29 region node
-nodeFree u16 29 region node
+nodeBound u32 29 region node
+nodeFree u32 29 region node
 permanentTable u32 28 frozen
 temporaryHead u32 22
 temporaryNext u32 28
@@ -90,15 +90,15 @@ declarationFuel i64 24 result
 unequalLeft u32 20
 unequalRight u32 20
 unequalStamp u32 20
-naturalStart i64 24 region natural
-naturalSize i64 24 region natural
-naturalNext i64 24 region natural
+naturalStart i64 26 region natural
+naturalSize i64 26 region natural
+naturalNext i64 26 region natural
 naturalHead i64 16 copied
-limbs i64 24 region limb
-work i64 24 scratch
-dividend i64 24
-divisor i64 24
-quotient i64 24
+limbs i64 26 region limb
+work i64 26 scratch
+dividend i64 26
+divisor i64 26
+quotient i64 26
 knownName i64 16 frozen
 constructorList i64 24 frozen
 ruleConstructor i64 24 frozen
