@@ -348,7 +348,7 @@ def check_declarations(suite):
     suite.expect("new axiom", case, "disallowed axiom")
     case = fresh()
     case.axiom("sorryAx", falsity)
-    suite.expect("sorry axiom", case, "disallowed axiom")
+    suite.expect("sorry axiom", case, "wrong primitive universes")
     for name in ("propext", "Classical.choice", "Quot.sound"):
         case = fresh()
         case.axiom(name, falsity)
@@ -408,8 +408,12 @@ def check_declarations(suite):
     ):
         suite.expect(f"truncated {label}", "\n".join([META, '{"in":1,"str":{"pre":0,"str":"a"}}', '{"ie":0,"sort":0}', record]), message)
     suite.expect("truncated header", META[:57], "unterminated text")
-    suite.expect("spaces in a record", valid.replace('"thm":{', '"thm": {'), "unsupported record")
-    suite.expect("carriage return", valid.replace("\n", "\r\n"), "")
+    suite.expect("spaces in a record", valid.replace('"thm":{', '"thm": {'))
+    suite.expect("spaces after each colon", valid.replace('":', '": '))
+    suite.expect("tabs between tokens", valid.replace('{"thm":', '{\t"thm":'))
+    suite.expect("space inside a number", valid.replace('"bvar":0', '"bvar":0 0'), "not canonical")
+    suite.expect("form feed between tokens", valid.replace('"thm":{', '"thm":\f{'), "unsupported record")
+    suite.expect("carriage return", valid.replace("\n", "\r\n"))
     suite.expect("invalid text encoding", valid.encode().replace(b"identity", b"identit\xff"), "invalid text encoding")
     suite.expect("overlong text encoding", valid.encode().replace(b"identity", b"identi\xc0\xaf"), "invalid text encoding")
     suite.expect("leading zero", valid.replace('"bvar":0', '"bvar":00'), "leading zero")
@@ -704,11 +708,12 @@ def check_records(suite):
     header, rest = source.split("\n", 1)
     for label, changed in {
         "header without an end": header[:-2],
-        "header with more text": header + " ",
+        "header with more text": header + "x",
         "header with another field": header.replace('"lean":{', '"lean":{"other":1,'),
         "header with a control character": header.replace('"version":"3.1.0"},"format"', '"version":"3.1\t"},"format"'),
     }.items():
         suite.expect(label, f"{changed}\n{rest}", "(line 1, ")
+    suite.expect("header with a trailing space", f"{header} \n{rest}")
 
 
 def family_export(fixture, family, change):

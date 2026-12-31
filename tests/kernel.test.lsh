@@ -20,8 +20,10 @@ it "accepts genuine Lean exports" do
 done
 
 it "rejects invalid Lean exports" do
+  run -0 { lanoda-kernel fixtures/sorry-axiom.ndjson }
+  expect "$output" to-contain "sorryAx: permitted axiom assumption"
   run -1 { lanoda-kernel fixtures/axiom.ndjson }
-  expect "$stderr" to-contain "disallowed axiom"
+  expect "$stderr" to-contain "wrong primitive universes"
   run -1 { lanoda-kernel fixtures/home-damaged.ndjson }
   expect "$stderr" to-contain "declaration type mismatch"
   run -1 { lanoda-kernel fixtures/proof-nestedRecheckWrongDomain.ndjson }

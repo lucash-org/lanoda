@@ -77,8 +77,9 @@ includes exhausted fuel, a stopped worker, a partial range and a value that is
 too large for its array.
 
 - Each theorem, definition and opaque value is checked against its type.
-- The three axioms are `propext`, `Classical.choice` and `Quot.sound`. The
-  kernel builds each axiom type and compares it exactly. All other axioms fail.
+- The checked axioms are `propext`, `Classical.choice`, `Quot.sound` and
+  `sorryAx`. The kernel builds each axiom type and compares it exactly. The
+  type of `sorryAx` is `∀ (α : Sort u), Bool → α`. All other axioms fail.
 - The kernel derives each recursor type and each recursor rule. It compares
   them with the export. It does not trust the exported rules.
 - Each primitive name, for example `Quot.mk` or `Nat.zero`, is reserved for one
@@ -106,7 +107,7 @@ lsc --level strong --verify kernel/rules.lsh
 
 | Rules | What Z3 proves |
 |---|---|
-| `permitted_axiom`, `names_axiom`, `absent_axiom` | The three permitted axioms, and the only challenge axiom that can be absent |
+| `permitted_axiom`, `names_axiom`, `absent_axiom` | The checked axioms, and the only challenge axiom that can be absent |
 | `names_family`, `names_constructor`, `names_operation`, `names_quotient`, `names_theorem` | The numbers of the known names that are reserved for each kind of declaration |
 | `target_statement`, `full_account` | The five target statements. A full account has at least one declaration, and all declarations passed. |
 | `earlier_entry`, `claimed_job` | An index names an earlier record, and a job is in its range |
@@ -246,8 +247,9 @@ above the limit of Lean. The kernel now refuses all of these.
 - Limb tables hold 2^26 entries. A binder bound and a free-variable index are
   32-bit values. Node tables stay at 2^29 entries, because a 32-bit node table
   of 2^30 entries already fills one Wasm memory.
-- The parser accepts the fields in any order, but it refuses spaces between the
-  JSON tokens. See [the export formats](export-format.md).
+- The parser accepts the fields in any order. It accepts the insignificant
+  whitespace of RFC 8259 between JSON tokens: space, tab, line feed and
+  carriage return. See [the export formats](export-format.md).
 - In format 3.2.0, the kernel refuses some equalities that Lean 4.38 accepts.
   Examples are eta for functions into a unit-like type, and eta for a
   constructor or a recursor without all its arguments.

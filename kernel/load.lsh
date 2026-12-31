@@ -14,7 +14,15 @@ declare -ga unknownDepth unknownStart unknownLength
 declare -ga lineBytes exportName exportLevel exportNode nameParent nameText nameNumeric pairName textNext textHead
 declare -ga declarationKind declName declarationLine declarationStart declarationTypes declarationConstructors declarationRecursors
 
+function skip_space(): boolean {
+  while (( cursor < lineLength && (lineBytes[cursor] == 32 || lineBytes[cursor] == 9 || lineBytes[cursor] == 10 || lineBytes[cursor] == 13) )); do
+    (( cursor += 1 ))
+  done
+  return 0
+}
+
 function read_number(): boolean {
+  skip_space
   local start: number = "$cursor"
   local value: number = 0
   while (( cursor < lineLength && lineBytes[cursor] >= 48 && lineBytes[cursor] <= 57 )); do
@@ -27,6 +35,7 @@ function read_number(): boolean {
 }
 
 function read_natural(): boolean {
+  skip_space
   local start: number = "$cursor"
   local index: number = 0
   local carry: number = 0
@@ -244,6 +253,7 @@ function next_field(seen: number): boolean {
   if (( seen != 0 )); then
     expect_text ','
   fi
+  skip_space
   (( cursor < lineLength && lineBytes[cursor] == 34 )) || reject "expected a field name"
   return 0
 }
@@ -309,6 +319,7 @@ function skip_digits(): boolean {
 }
 
 function skip_number(): boolean {
+  skip_space
   at_text '-'
   local start: number = "$cursor"
   skip_digits
@@ -347,6 +358,7 @@ function skip_value(depth: number): boolean {
   at_text 'true' && return 0
   at_text 'false' && return 0
   at_text 'null' && return 0
+  skip_space
   if (( cursor < lineLength && lineBytes[cursor] == 34 )); then
     skip_text
     return 0
@@ -555,6 +567,7 @@ function map_node(): boolean {
 }
 
 function finish_line(): boolean {
+  skip_space
   (( cursor == lineLength )) || reject "unexpected text after the record"
   return 0
 }
