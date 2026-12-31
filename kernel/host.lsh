@@ -31,7 +31,12 @@ function next_line(): boolean {
 }
 
 function at_text(text: string): boolean {
-  [[ "${hostText:cursor:${#text}}" == "$text" ]] || return 1
+  local saved: number = "$cursor"
+  skip_space
+  if [[ "${hostText:cursor:${#text}}" != "$text" ]]; then
+    (( cursor = saved ))
+    return 1
+  fi
   (( cursor += ${#text} ))
   return 0
 }
