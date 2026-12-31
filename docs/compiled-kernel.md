@@ -77,8 +77,9 @@ includes exhausted fuel, a stopped worker, a partial range and a value that is
 too large for its array.
 
 - Each theorem, definition and opaque value is checked against its type.
-- The three axioms are `propext`, `Classical.choice` and `Quot.sound`. The
-  kernel builds each axiom type and compares it exactly. All other axioms fail.
+- The checked axioms are `propext`, `Classical.choice`, `Quot.sound` and
+  `sorryAx`. The kernel builds each axiom type and compares it exactly. The
+  type of `sorryAx` is `∀ (α : Sort u), Bool → α`. All other axioms fail.
 - The kernel derives each recursor type and each recursor rule. It compares
   them with the export. It does not trust the exported rules.
 - Each primitive name, for example `Quot.mk` or `Nat.zero`, is reserved for one
@@ -106,7 +107,7 @@ lsc --level strong --verify kernel/rules.lsh
 
 | Rules | What Z3 proves |
 |---|---|
-| `permitted_axiom`, `names_axiom`, `absent_axiom` | The three permitted axioms, and the only challenge axiom that can be absent |
+| `permitted_axiom`, `names_axiom`, `absent_axiom` | The checked axioms, and the only challenge axiom that can be absent |
 | `names_family`, `names_constructor`, `names_operation`, `names_quotient`, `names_theorem` | The numbers of the known names that are reserved for each kind of declaration |
 | `target_statement`, `full_account` | The five target statements. A full account has at least one declaration, and all declarations passed. |
 | `earlier_entry`, `claimed_job` | An index names an earlier record, and a job is in its range |

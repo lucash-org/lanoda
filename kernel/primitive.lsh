@@ -368,6 +368,19 @@ function induction_type(level: number): boolean {
   return 0
 }
 
+function sorry_type(level: number): boolean {
+  local body: number = 0
+  require_pinned "$knownBool"
+  variable 1
+  (( body = result ))
+  known_term "$knownBool" 0
+  arrow "$result" "$body"
+  (( body = result ))
+  sort_of "$level"
+  arrow "$result" "$body"
+  return 0
+}
+
 function check_axiom(name: number): boolean {
   local known: number = "$((nameKnown[name]))"
   if (( known == knownPropositionExtensionality )); then
@@ -376,6 +389,9 @@ function check_axiom(name: number): boolean {
   elif (( known == knownChoice )); then
     only_parameter "$((constantLevels[name]))"
     choice_type "$result"
+  elif (( known == knownSorry )); then
+    only_parameter "$((constantLevels[name]))"
+    sorry_type "$result"
   elif (( known == knownQuotSound )); then
     only_parameter "$((constantLevels[name]))"
     require_quotient "$knownQuotLift"
