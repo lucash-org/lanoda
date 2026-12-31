@@ -33,8 +33,8 @@ function accepted_names(rule: string): string {
   done | LC_ALL=C sort | tr '\n' ' '
 }
 
-it "permits exactly the three axioms" do
-  expect "$(accepted_names permitted_axiom)" to-be "Choice PropositionExtensionality QuotSound "
+it "permits the three logical axioms and sorryAx" do
+  expect "$(accepted_names permitted_axiom)" to-be "Choice PropositionExtensionality QuotSound Sorry "
   expect "$(accepted_names names_axiom)" to-be "Choice PropositionExtensionality QuotSound Sorry "
 done
 
