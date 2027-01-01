@@ -40,6 +40,24 @@ comparisonRight u32 20
 comparisonVerdict u8 20
 stack u32 28 scratch
 spell u8 8 scratch
+canonKind u8 8
+canonLevels u8 8
+canonType u32 8
+canonValue u32 8
+canonBound u32 8 scratch
+canonChecked u8 8 scratch
+canonParam u32 5 scratch
+patTag u8 13
+patLeft u32 13
+patRight u32 13
+patLevelTag u8 9
+patLevelLeft u32 9
+patLevelRight u32 9
+patPairFirst u32 9
+patPairSecond u32 9
+patLiteralStart u32 6
+patLiteralLength u32 6
+patLiteralBytes u8 6
 walkKey u32 20
 walkOffset u32 20
 walkStamp u32 20
