@@ -522,8 +522,22 @@ def check_challenge_rules(suite):
         suite.expect(f"challenge with {label}", solution(), message, [solution(change)])
 
 
+def definition_pair(version, second_value=None, first_value=None, first_type=None, forward=False):
+    export = Export()
+    export.lines = [header(version)]
+    proposition = export.sort(0)
+    kind = export.arrow(proposition, proposition)
+    identity = export.function(proposition, export.variable(0))
+    names = [export.name("first"), export.name("second")]
+    if forward:
+        first_value = export.constant("second")
+    export.definition("first", first_type or kind, first_value or identity, all=names)
+    export.definition("second", kind, second_value or export.constant("first"), all=names)
+    return export
+
+
 def check_definition_groups(suite):
-    for version, message in ((NEW, None), (OLD, "unsupported mutual definition")):
+    for version in (NEW, OLD):
         export = theorem(version)
         other = export.name("other")
         lines = "\n".join(export.lines).splitlines()
@@ -531,9 +545,28 @@ def check_definition_groups(suite):
         lines.insert(position, lines.pop())
         text = "\n".join(lines) + "\n"
         own = json.loads(lines[position + 1] if lines[position + 1].startswith('{"thm"') else lines[position])["thm"]["name"]
-        suite.expect(f"{version} definition with a second group member", text.replace(f'"all":[{own}]', f'"all":[{other},{own}]'), message)
-        suite.expect(f"{version} definition of another group", text.replace(f'"all":[{own}]', f'"all":[{other}]'), "unsupported mutual definition")
+        suite.expect(f"{version} definition with a second group member", text.replace(f'"all":[{own}]', f'"all":[{other},{own}]'))
+        suite.expect(f"{version} definition of another group", text.replace(f'"all":[{own}]', f'"all":[{other}]'))
         suite.expect(f"{version} definition without a group", text.replace(f'"all":[{own}]', '"all":[]'), "unexpected definition group")
+        suite.expect(f"{version} definition group with a repeated name", text.replace(f'"all":[{own}]', f'"all":[{own},{own}]'), "repeated name in a definition group")
+        suite.expect(f"{version} mutual definitions", definition_pair(version))
+        suite.expect(f"{version} mutual definition uses a later member", definition_pair(version, forward=True), "unknown constant")
+        export = Export()
+        export.lines = [header(version)]
+        prop = export.sort(0)
+        kind = export.arrow(prop, prop)
+        names = [export.name("first"), export.name("second")]
+        export.definition("first", kind, prop, all=names)
+        export.definition("second", kind, export.constant("first"), all=names)
+        suite.expect(f"{version} mutual definition with the wrong type", export, "declaration type mismatch")
+        export = Export()
+        export.lines = [header(version)]
+        prop = export.sort(0)
+        kind = export.arrow(prop, prop)
+        names = [export.name("first"), export.name("second")]
+        export.definition("first", kind, export.function(prop, export.variable(0)), all=names)
+        export.definition("second", kind, export.apply(export.constant("first"), prop), all=names)
+        suite.expect(f"{version} mutual definition uses an earlier member at the wrong type", export, "argument type mismatch")
 
 
 class ParallelSuite(Suite):

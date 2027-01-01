@@ -130,7 +130,13 @@ but only if the value is correct JSON. It also ignores an unknown field in a
 - a proof that needs a property that the flags do not give
 - text that is not valid UTF-8
 - a recursor with a name that does not agree with its type
-- a recursor with a type that does not agree with its family.
+- a recursor with a type that does not agree with its family
+- a definition, theorem or opaque value whose `all` list is empty or repeats a name.
+
+The kernel does not use `all` when it checks a definition. The list may name
+several declarations, and an auxiliary declaration may have a name that is not
+in the list. A value may use only constants that the export has already
+declared.
 
 lanoda is stricter than Lean in these cases. `lean4export` does not write them:
 
