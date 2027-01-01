@@ -816,7 +816,7 @@ function unfoldable(term: number): boolean {
   head_of "$term"
   (( (nodeTag[result] & 15) == tagConstant )) || return 1
   local name: number = "$((nodeLeft[result]))"
-  (( constantKind[name] == constantDefinition || constantKind[name] == constantTheorem )) || return 1
+  (( constantKind[name] == constantDefinition )) || return 1
   visible "$name" || return 1
   (( result = name ))
   return 0
@@ -846,11 +846,11 @@ function reduce_full(term: number): boolean {
     (( current = result ))
     if reduce_natural "$current"; then
       (( current = result ))
-      break
+    else
+      unfoldable "$current" || break
+      unfold "$current"
+      (( current = result ))
     fi
-    unfoldable "$current" || break
-    unfold "$current"
-    (( current = result ))
   done
   remember "$term"
   (( reducedFull[term] = current, result = current ))

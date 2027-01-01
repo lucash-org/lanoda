@@ -143,7 +143,8 @@ Literals use native arithmetic only after the kernel checks a certificate.
 | `land`, `lor`, `xor` | The declaration and every constant its type and value depend on match the Prelude |
 
 The kernel builds each theorem statement and compares it by conversion. The
-name only finds the theorem. These theorems have one solution, so they
+name only finds the theorem. A theorem is opaque during reduction, as in the
+Lean kernel: conversion does not unfold a theorem to its proof. These theorems have one solution, so they
 determine the native result. The equation certificates follow from conversion.
 The theorem certificates give a provable equation, and the kernel uses it as
 a conversion rule for closed literals. The official Lean kernel also has this
