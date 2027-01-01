@@ -125,15 +125,12 @@ export function names_constructor(known: number): boolean
 }
 
 export function names_operation(known: number): boolean
-  ensures result == ((known >= 4 && known <= 11) || (known >= 15 && known <= 17) || known == 45)
+  ensures result == ((known >= 4 && known <= 17) || known == 45)
 {
   if (known == 45) {
     return 0
   }
   if (known < 4 || known > 17) {
-    return 1
-  }
-  if (known > 11 && known < 15) {
     return 1
   }
   return 0

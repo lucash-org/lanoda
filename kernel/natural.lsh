@@ -100,6 +100,27 @@ function natural_compare(left: number, right: number): boolean {
   return 0
 }
 
+function natural_bitwise(operation: number, left: number, right: number): boolean {
+  local size: number = "$((naturalSize[left] > naturalSize[right] ? naturalSize[left] : naturalSize[right]))"
+  local index: number = 0
+  local leftLimb: number = 0
+  for (( index = 0; index < size; index++ )); do
+    natural_limb "$left" "$index"
+    (( leftLimb = result ))
+    natural_limb "$right" "$index"
+    if (( operation == knownNatLand )); then
+      (( work[index] = leftLimb & result ))
+    elif (( operation == knownNatLor )); then
+      (( work[index] = leftLimb | result ))
+    else
+      (( work[index] = leftLimb ^ result ))
+    fi
+  done
+  (( workSize = size ))
+  intern_work
+  return 0
+}
+
 function natural_add(left: number, right: number): boolean {
   local size: number = "$((naturalSize[left] > naturalSize[right] ? naturalSize[left] : naturalSize[right]))"
   local index: number = 0

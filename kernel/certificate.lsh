@@ -169,6 +169,441 @@ function pin_order(family: number): boolean {
   return 0
 }
 
+declare -gi spellLength=0
+declare -ga spell
+
+function spell_reset(): boolean {
+  (( spellLength = 0 ))
+  return 0
+}
+
+function spell_byte(byte: number): boolean {
+  (( spell[spellLength] = byte, spellLength += 1 ))
+  return 0
+}
+
+function child_spelled(parent: number): boolean {
+  local name: number = 1
+  local text: number = 0
+  local index: number = 0
+  while (( name < nameCount )); do
+    if (( nameParent[name] == parent && nameNumeric[name] == 0 )); then
+      (( text = nameText[name] ))
+      if (( textLength[text] == spellLength )); then
+        (( index = 0 ))
+        while (( index < spellLength && textBytes[textStart[text] + index] == spell[index] )); do
+          (( index += 1 ))
+        done
+        if (( index == spellLength )); then
+          (( result = name ))
+          return 0
+        fi
+      fi
+    fi
+    (( name += 1 ))
+  done
+  return 1
+}
+
+function constant_term(name: number, levels: number): boolean {
+  (( name != 0 )) || return 1
+  make_node "$tagConstant" "$name" "$levels"
+  return 0
+}
+
+function same_levels(left: number, right: number): boolean {
+  while (( left != right )); do
+    (( left == 0 || right == 0 )) && return 1
+    (( pairFirst[left] == pairFirst[right] )) || return 1
+    (( left = pairSecond[left], right = pairSecond[right] ))
+  done
+  return 0
+}
+
+function same_shape(left: number, right: number): boolean {
+  local tag: number = 0
+  (( left == right )) && return 0
+  (( (nodeTag[left] & 15) == (nodeTag[right] & 15) )) || return 1
+  (( tag = nodeTag[left] & 15 ))
+  if (( tag == tagConstant )); then
+    (( nodeLeft[left] == nodeLeft[right] )) || return 1
+    same_levels "$((nodeRight[left]))" "$((nodeRight[right]))" && return 0
+    return 1
+  fi
+  if (( tag == tagVariable || tag == tagSort || tag == tagNatural || tag == tagString )); then
+    (( nodeLeft[left] == nodeLeft[right] && nodeRight[left] == nodeRight[right] )) && return 0
+    return 1
+  fi
+  if (( tag == tagApply || tag == tagLambda || tag == tagForall || tag == tagProjection )); then
+    same_shape "$((nodeLeft[left]))" "$((nodeLeft[right]))" || return 1
+    same_shape "$((nodeRight[left]))" "$((nodeRight[right]))" && return 0
+    return 1
+  fi
+  if (( tag == tagLet )); then
+    same_shape "$((nodeLeft[left]))" "$((nodeLeft[right]))" || return 1
+    same_shape "$((pairFirst[nodeRight[left]]))" "$((pairFirst[nodeRight[right]]))" || return 1
+    same_shape "$((pairSecond[nodeRight[left]]))" "$((pairSecond[nodeRight[right]]))" && return 0
+    return 1
+  fi
+  return 1
+}
+
+function level_pair(first: number, second: number): boolean {
+  make_pair "$second" 0
+  make_pair "$first" "$result"
+  return 0
+}
+
+function bool_binary_type(): boolean {
+  local bool: number = 0
+  require_pinned "$knownBool"
+  (( bool = result ))
+  arrow "$bool" "$bool"
+  arrow "$bool" "$result"
+  return 0
+}
+
+function nat_binary_type(): boolean {
+  local nat: number = 0
+  require_pinned "$knownNat"
+  (( nat = result ))
+  arrow "$nat" "$nat"
+  arrow "$nat" "$result"
+  return 0
+}
+
+function bool_rec_term(): boolean {
+  local bool: number = "$((knownName[knownBool]))"
+  spell_reset
+  spell_byte 114
+  spell_byte 101
+  spell_byte 99
+  child_spelled "$bool" || return 1
+  (( bool = result ))
+  single_level "$oneLevel"
+  constant_term "$bool" "$result"
+  return 0
+}
+
+function bool_operation(and: number): boolean {
+  local bool: number = "$((knownName[knownBool]))"
+  spell_reset
+  if (( and == 1 )); then
+    spell_byte 97
+    spell_byte 110
+    spell_byte 100
+  else
+    spell_byte 111
+    spell_byte 114
+  fi
+  child_spelled "$bool" && return 0
+  return 1
+}
+
+function canonical_bool_branch(and: number): boolean {
+  local bool: number = 0
+  local motive: number = 0
+  local recursor: number = 0
+  local branch: number = 0
+  local value: number = 0
+  local known: number = 0
+  require_pinned "$knownBool"
+  (( bool = result ))
+  bool_operation "$and" || return 1
+  (( known = result ))
+  bool_binary_type
+  same_shape "$((constantType[known]))" "$result" || return 1
+  make_node "$tagLambda" "$bool" "$bool"
+  (( motive = result ))
+  bool_rec_term || return 1
+  (( recursor = result ))
+  make_node "$tagApply" "$recursor" "$motive"
+  (( recursor = result ))
+  if (( and == 1 )); then
+    known_constant "$knownBoolFalse"
+  else
+    known_constant "$knownBoolTrue"
+  fi
+  (( branch = result ))
+  if (( and == 1 )); then
+    make_node "$tagApply" "$recursor" "$branch"
+    (( recursor = result ))
+    make_node "$tagVariable" 0 0
+    make_node "$tagApply" "$recursor" "$result"
+  else
+    make_node "$tagVariable" 0 0
+    make_node "$tagApply" "$recursor" "$result"
+    (( recursor = result ))
+    make_node "$tagApply" "$recursor" "$branch"
+  fi
+  (( recursor = result ))
+  make_node "$tagVariable" 1 0
+  make_node "$tagApply" "$recursor" "$result"
+  (( value = result ))
+  make_node "$tagLambda" "$bool" "$value"
+  make_node "$tagLambda" "$bool" "$result"
+  if same_shape "$((constantValue[known]))" "$result"; then
+    return 0
+  fi
+  return 1
+}
+
+function canonical_bool_xor(): boolean {
+  local bool: number = 0
+  local bne: number = 0
+  local inst: number = 0
+  local decidable: number = 0
+  local value: number = 0
+  local xor: number = 0
+  local expected: number = 0
+  require_pinned "$knownBool"
+  (( bool = result ))
+  bool_binary_type
+  (( expected = result ))
+  spell_reset
+  spell_byte 120
+  spell_byte 111
+  spell_byte 114
+  child_spelled "$((knownName[knownBool]))" || return 1
+  (( xor = result ))
+  if ! same_shape "$((constantType[xor]))" "$expected"; then
+    return 1
+  fi
+  spell_reset
+  spell_byte 98
+  spell_byte 110
+  spell_byte 101
+  child_spelled 0 || return 1
+  (( bne = result ))
+  spell_reset
+  spell_byte 105
+  spell_byte 110
+  spell_byte 115
+  spell_byte 116
+  spell_byte 66
+  spell_byte 69
+  spell_byte 113
+  spell_byte 79
+  spell_byte 102
+  spell_byte 68
+  spell_byte 101
+  spell_byte 99
+  spell_byte 105
+  spell_byte 100
+  spell_byte 97
+  spell_byte 98
+  spell_byte 108
+  spell_byte 101
+  spell_byte 69
+  spell_byte 113
+  child_spelled 0 || return 1
+  (( inst = result ))
+  spell_reset
+  spell_byte 105
+  spell_byte 110
+  spell_byte 115
+  spell_byte 116
+  spell_byte 68
+  spell_byte 101
+  spell_byte 99
+  spell_byte 105
+  spell_byte 100
+  spell_byte 97
+  spell_byte 98
+  spell_byte 108
+  spell_byte 101
+  spell_byte 69
+  spell_byte 113
+  spell_byte 66
+  spell_byte 111
+  spell_byte 111
+  spell_byte 108
+  if ! child_spelled 0; then
+    return 1
+  fi
+  (( decidable = result ))
+  constant_term "$decidable" 0 || return 1
+  (( value = result ))
+  single_level "$zeroLevel"
+  constant_term "$inst" "$result" || return 1
+  make_node "$tagApply" "$result" "$bool"
+  make_node "$tagApply" "$result" "$value"
+  (( value = result ))
+  single_level "$zeroLevel"
+  constant_term "$bne" "$result" || return 1
+  make_node "$tagApply" "$result" "$bool"
+  make_node "$tagApply" "$result" "$value"
+  if same_shape "$((constantValue[xor]))" "$result"; then
+    return 0
+  fi
+  return 1
+}
+
+function canonical_bitwise(): boolean {
+  local function: number = 0
+  local nat: number = 0
+  local unary: number = 0
+  local sigma: number = 0
+  local pair: number = 0
+  local value: number = 0
+  local bitwise: number = 0
+  require_pinned "$knownNat"
+  (( nat = result ))
+  bool_binary_type
+  (( function = result ))
+  arrow "$nat" "$nat"
+  arrow "$nat" "$result"
+  arrow "$function" "$result"
+  (( value = result ))
+  spell_reset
+  spell_byte 78
+  spell_byte 97
+  spell_byte 116
+  child_spelled 0 || return 1
+  spell_reset
+  spell_byte 98
+  spell_byte 105
+  spell_byte 116
+  spell_byte 119
+  spell_byte 105
+  spell_byte 115
+  spell_byte 101
+  child_spelled "$result" || return 1
+  (( bitwise = result ))
+  if (( constantKind[bitwise] != constantDefinition )); then
+    return 1
+  fi
+  if ! same_shape "$((constantType[bitwise]))" "$value"; then
+    return 1
+  fi
+  spell_reset
+  spell_byte 78
+  spell_byte 97
+  spell_byte 116
+  child_spelled 0 || return 1
+  spell_reset
+  spell_byte 98
+  spell_byte 105
+  spell_byte 116
+  spell_byte 119
+  spell_byte 105
+  spell_byte 115
+  spell_byte 101
+  child_spelled "$result" || return 1
+  (( bitwise = result ))
+  spell_reset
+  spell_byte 95
+  spell_byte 117
+  spell_byte 110
+  spell_byte 97
+  spell_byte 114
+  spell_byte 121
+  child_spelled "$bitwise" || return 1
+  constant_term "$result" 0 || return 1
+  (( unary = result ))
+  make_node "$tagVariable" 2 0
+  make_node "$tagApply" "$unary" "$result"
+  (( unary = result ))
+  spell_reset
+  spell_byte 80
+  spell_byte 83
+  spell_byte 105
+  spell_byte 103
+  spell_byte 109
+  spell_byte 97
+  child_spelled 0 || return 1
+  spell_reset
+  spell_byte 109
+  spell_byte 107
+  child_spelled "$result" || return 1
+  (( sigma = result ))
+  level_pair "$oneLevel" "$oneLevel"
+  constant_term "$sigma" "$result" || return 1
+  (( sigma = result ))
+  make_node "$tagApply" "$sigma" "$nat"
+  (( sigma = result ))
+  make_node "$tagLambda" "$nat" "$nat"
+  make_node "$tagApply" "$sigma" "$result"
+  (( pair = result ))
+  make_node "$tagVariable" 1 0
+  make_node "$tagApply" "$pair" "$result"
+  (( pair = result ))
+  make_node "$tagVariable" 0 0
+  make_node "$tagApply" "$pair" "$result"
+  make_node "$tagApply" "$unary" "$result"
+  (( value = result ))
+  make_node "$tagLambda" "$nat" "$value"
+  make_node "$tagLambda" "$nat" "$result"
+  make_node "$tagLambda" "$function" "$result"
+  if same_shape "$((constantValue[bitwise]))" "$result"; then
+    return 0
+  fi
+  return 1
+}
+
+function canonical_operation(known: number): boolean {
+  local bitwise: number = 0
+  local argument: number = 0
+  local name: number = "$((knownName[known]))"
+  (( name != 0 && constantKind[name] == constantDefinition && constantLevels[name] == 0 )) || return 1
+  nat_binary_type
+  if ! same_shape "$((constantType[name]))" "$result"; then
+    return 1
+  fi
+  if ! canonical_bitwise; then
+    return 1
+  fi
+  if (( known == knownNatLand )); then
+    if ! canonical_bool_branch 1; then
+      return 1
+    fi
+    bool_operation 1 || return 1
+    (( argument = result ))
+  elif (( known == knownNatLor )); then
+    if ! canonical_bool_branch 0; then
+      return 1
+    fi
+    bool_operation 0 || return 1
+    (( argument = result ))
+  else
+    if ! canonical_bool_xor; then
+      return 1
+    fi
+    spell_reset
+    spell_byte 120
+    spell_byte 111
+    spell_byte 114
+    child_spelled "$((knownName[knownBool]))" || return 1
+    (( argument = constantValue[result] ))
+  fi
+  spell_reset
+  spell_byte 78
+  spell_byte 97
+  spell_byte 116
+  child_spelled 0 || return 1
+  spell_reset
+  spell_byte 98
+  spell_byte 105
+  spell_byte 116
+  spell_byte 119
+  spell_byte 105
+  spell_byte 115
+  spell_byte 101
+  child_spelled "$result" || return 1
+  constant_term "$result" 0 || return 1
+  (( bitwise = result ))
+  if (( known == knownNatXor )); then
+    (( result = argument ))
+  else
+    constant_term "$argument" 0 || return 1
+  fi
+  make_node "$tagApply" "$bitwise" "$result"
+  if same_shape "$((constantValue[name]))" "$result"; then
+    return 0
+  fi
+  return 1
+}
+
 function certify_shift(known: number, self: number): boolean {
   local nat: number = 0
   local zero: number = 0

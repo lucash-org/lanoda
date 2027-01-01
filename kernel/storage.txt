@@ -39,6 +39,7 @@ comparisonLeft u32 20
 comparisonRight u32 20
 comparisonVerdict u8 20
 stack u32 28 scratch
+spell u8 8 scratch
 walkKey u32 20
 walkOffset u32 20
 walkStamp u32 20

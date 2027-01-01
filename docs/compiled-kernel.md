@@ -140,6 +140,7 @@ Literals use native arithmetic only after the kernel checks a certificate.
 | `div` | The `mod` certificate and `Nat.div_zero` |
 | `shiftRight` | Recursion equations, by conversion, and the `div` certificate |
 | `gcd` | `Nat.gcd_zero_left`, `Nat.gcd_rec` and the `mod` certificate |
+| `land`, `lor`, `xor` | The declaration matches the Prelude definition |
 
 The kernel builds each theorem statement and compares it by conversion. The
 name only finds the theorem. These theorems have one solution, so they
@@ -281,5 +282,7 @@ above the limit of Lean. The kernel now refuses all of these.
   module in the cache can change the verdict.
 - Fuel does not limit all work. Some invalid inputs can run for minutes.
 - Native `div`, `mod`, `shiftRight` and `gcd` start after their theorems in the export.
-- `land`, `lor`, `xor` and `log2` have no native arithmetic. They reduce by
-  their definitions.
+- `land`, `lor` and `xor` reduce on literals only when the declaration matches
+  the Prelude definition. Otherwise they reduce by unfolding. `log2` is not a
+  native operation. It reduces by its definition.
+- Universe comparison normalizes levels and then compares the normal forms.
