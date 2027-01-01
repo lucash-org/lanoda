@@ -250,7 +250,9 @@ above the limit of Lean. The kernel now refuses all of these.
   of 2^30 entries already fills one Wasm memory.
 - The parser accepts the fields in any order. It accepts the insignificant
   whitespace of RFC 8259 between JSON tokens: space, tab, line feed and
-  carriage return. See [the export formats](export-format.md).
+  carriage return. A number in an unknown field must still follow the JSON
+  number grammar, so a space inside the number is refused. See
+  [the export formats](export-format.md).
 - In format 3.2.0, the kernel refuses some equalities that Lean 4.38 accepts.
   Examples are eta for functions into a unit-like type, and eta for a
   constructor or a recursor without all its arguments.
