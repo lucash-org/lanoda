@@ -237,7 +237,136 @@ function spread_level(level: number): boolean {
   return 0
 }
 
-function level_at_most(left: number, right: number, difference: number): boolean {
+function level_offset(level: number): boolean {
+  (( result = 0 ))
+  while (( levelTag[level] == levelSuccessor )); do
+    (( level = levelLeft[level], result += 1 ))
+  done
+  return 0
+}
+
+function level_base(level: number): boolean {
+  while (( levelTag[level] == levelSuccessor )); do
+    (( level = levelLeft[level] ))
+  done
+  (( result = level ))
+  return 0
+}
+
+function add_level_offset(level: number, offset: number): boolean {
+  while (( offset > 0 )); do
+    level_successor "$level"
+    (( level = result, offset -= 1 ))
+  done
+  (( result = level ))
+  return 0
+}
+
+function level_never_zero_now(level: number): boolean {
+  local tag: number = "$((levelTag[level]))"
+  if (( tag == levelSuccessor )); then
+    return 0
+  fi
+  if (( tag == levelMaximum )); then
+    level_never_zero_now "$((levelLeft[level]))" && return 0
+    level_never_zero_now "$((levelRight[level]))" && return 0
+    return 1
+  fi
+  if (( tag == levelImpredicative )); then
+    level_never_zero_now "$((levelRight[level]))" && return 0
+  fi
+  return 1
+}
+
+function normalize_level(level: number): boolean {
+  local offset: number = 0
+  local base: number = 0
+  local left: number = 0
+  local right: number = 0
+  level_offset "$level"
+  (( offset = result ))
+  level_base "$level"
+  (( base = result ))
+  if (( levelTag[base] == levelImpredicative )); then
+    if level_never_zero_now "$((levelRight[base]))"; then
+      level_maximum "$((levelLeft[base]))" "$((levelRight[base]))"
+      normalize_level "$result"
+      add_level_offset "$result" "$offset"
+      return 0
+    fi
+    normalize_level "$((levelLeft[base]))"
+    (( left = result ))
+    normalize_level "$((levelRight[base]))"
+    level_impredicative "$left" "$result"
+    add_level_offset "$result" "$offset"
+    return 0
+  fi
+  if (( levelTag[base] == levelMaximum )); then
+    normalize_level "$((levelLeft[base]))"
+    (( left = result ))
+    normalize_level "$((levelRight[base]))"
+    (( right = result ))
+    level_maximum "$left" "$right"
+    add_level_offset "$result" "$offset"
+    return 0
+  fi
+  (( result = level ))
+  return 0
+}
+
+function level_geq_norm(left: number, right: number): boolean {
+  local leftBase: number = 0
+  local rightBase: number = 0
+  local leftOffset: number = 0
+  local rightOffset: number = 0
+  (( left == right || right == zeroLevel )) && return 0
+  if (( levelTag[right] == levelMaximum )); then
+    level_geq_norm "$left" "$((levelLeft[right]))" || return 1
+    level_geq_norm "$left" "$((levelRight[right]))" && return 0
+    return 1
+  fi
+  if (( levelTag[left] == levelMaximum )); then
+    level_geq_norm "$((levelLeft[left]))" "$right" && return 0
+    level_geq_norm "$((levelRight[left]))" "$right" && return 0
+  fi
+  if (( levelTag[right] == levelImpredicative )); then
+    level_geq_norm "$left" "$((levelLeft[right]))" || return 1
+    level_geq_norm "$left" "$((levelRight[right]))" && return 0
+    return 1
+  fi
+  if (( levelTag[left] == levelImpredicative )); then
+    level_geq_norm "$((levelRight[left]))" "$right" && return 0
+    return 1
+  fi
+  level_offset "$left"
+  (( leftOffset = result ))
+  level_offset "$right"
+  (( rightOffset = result ))
+  level_base "$left"
+  (( leftBase = result ))
+  level_base "$right"
+  (( rightBase = result ))
+  (( leftOffset >= rightOffset && (leftBase == rightBase || rightBase == zeroLevel) )) && return 0
+  return 1
+}
+
+function level_at_most_fast(left: number, right: number, difference: number): boolean {
+  spend
+  if (( difference >= 0 )); then
+    add_level_offset "$right" "$difference"
+    (( right = result ))
+  else
+    add_level_offset "$left" "$((-difference))"
+    (( left = result ))
+  fi
+  normalize_level "$left"
+  (( left = result ))
+  normalize_level "$right"
+  level_geq_norm "$result" "$left" && return 0
+  return 1
+}
+
+function level_at_most_slow(left: number, right: number, difference: number): boolean {
   local leftTag: number = "$((levelTag[left]))"
   local rightTag: number = "$((levelTag[right]))"
   spend
@@ -245,20 +374,20 @@ function level_at_most(left: number, right: number, difference: number): boolean
     return 0
   fi
   if (( leftTag == levelSuccessor && rightTag == levelSuccessor )); then
-    level_at_most "$((levelLeft[left]))" "$((levelLeft[right]))" "$difference" && return 0
+    level_at_most_slow "$((levelLeft[left]))" "$((levelLeft[right]))" "$difference" && return 0
     return 1
   fi
   if (( leftTag == levelSuccessor )); then
-    level_at_most "$((levelLeft[left]))" "$right" "$((difference - 1))" && return 0
+    level_at_most_slow "$((levelLeft[left]))" "$right" "$((difference - 1))" && return 0
     return 1
   fi
   if (( leftTag == levelMaximum )); then
-    level_at_most "$((levelLeft[left]))" "$right" "$difference" || return 1
-    level_at_most "$((levelRight[left]))" "$right" "$difference" && return 0
+    level_at_most_slow "$((levelLeft[left]))" "$right" "$difference" || return 1
+    level_at_most_slow "$((levelRight[left]))" "$right" "$difference" && return 0
     return 1
   fi
   if (( rightTag == levelSuccessor )); then
-    level_at_most "$left" "$((levelLeft[right]))" "$((difference + 1))" && return 0
+    level_at_most_slow "$left" "$((levelLeft[right]))" "$((difference + 1))" && return 0
     return 1
   fi
   if (( leftTag == levelImpredicative )); then
@@ -267,7 +396,7 @@ function level_at_most(left: number, right: number, difference: number): boolean
       return 1
     fi
     distribute_level "$left"
-    level_at_most "$result" "$right" "$difference" && return 0
+    level_at_most_slow "$result" "$right" "$difference" && return 0
     return 1
   fi
   if (( rightTag == levelImpredicative )); then
@@ -276,7 +405,7 @@ function level_at_most(left: number, right: number, difference: number): boolean
       return 1
     fi
     distribute_level "$right"
-    level_at_most "$left" "$result" "$difference" && return 0
+    level_at_most_slow "$left" "$result" "$difference" && return 0
     return 1
   fi
   if (( rightTag == levelMaximum )); then
@@ -286,12 +415,18 @@ function level_at_most(left: number, right: number, difference: number): boolean
     fi
     spread_level "$right"
     if (( result != right )); then
-      level_at_most "$left" "$result" "$difference" && return 0
+      level_at_most_slow "$left" "$result" "$difference" && return 0
       return 1
     fi
-    level_at_most "$left" "$((levelLeft[right]))" "$difference" && return 0
-    level_at_most "$left" "$((levelRight[right]))" "$difference" && return 0
+    level_at_most_slow "$left" "$((levelLeft[right]))" "$difference" && return 0
+    level_at_most_slow "$left" "$((levelRight[right]))" "$difference" && return 0
   fi
+  return 1
+}
+
+function level_at_most(left: number, right: number, difference: number): boolean {
+  level_at_most_fast "$left" "$right" "$difference" && return 0
+  level_at_most_slow "$left" "$right" "$difference" && return 0
   return 1
 }
 

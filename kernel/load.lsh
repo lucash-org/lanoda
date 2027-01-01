@@ -440,6 +440,12 @@ function classify_natural(): boolean {
     (( result = knownNatEqual ))
   elif at_text '"ble"'; then
     (( result = knownNatAtMost ))
+  elif at_text '"land"'; then
+    (( result = knownNatLand ))
+  elif at_text '"lor"'; then
+    (( result = knownNatLor ))
+  elif at_text '"xor"'; then
+    (( result = knownNatXor ))
   elif at_text '"shiftLeft"'; then
     (( result = knownNatShiftLeft ))
   elif at_text '"shiftRight"'; then

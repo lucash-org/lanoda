@@ -18,6 +18,9 @@ const knownNatRemainder: number = 8
 const knownNatGcd: number = 9
 const knownNatEqual: number = 10
 const knownNatAtMost: number = 11
+const knownNatLand: number = 12
+const knownNatLor: number = 13
+const knownNatXor: number = 14
 const knownNatShiftLeft: number = 15
 const knownNatShiftRight: number = 16
 const knownNatPower: number = 17
@@ -78,6 +81,7 @@ const unfoldMask: number = 65535
 const failureMask: number = 1048575
 
 declare -gi currentDeclaration=0 currentStage=0 cacheCount=0 touchedTotal=0 propositionSort=0 failureEpoch=0 leftTerm=0 rightTerm=0
+declare -gi canonicalLand=0 canonicalLor=0 canonicalXor=0
 declare -ga knownName nameKnown constantCompared constantJob constantKind constantStage constantType constantLevels constantValue constantHeight
 declare -ga inductiveFlags inductiveNested inductiveIndices inductiveParameters inductiveConstructorStart inductiveConstructorCount inductiveRecursive constructorList
 declare -ga constructorInductive constructorIndex constructorParameters constructorFields
@@ -443,6 +447,8 @@ function binary_natural(operation: number, left: number, right: number): boolean
     natural_remainder "$left" "$right"
   elif (( operation == knownNatGcd )); then
     natural_common_divisor "$left" "$right"
+  elif (( operation == knownNatLand || operation == knownNatLor || operation == knownNatXor )); then
+    natural_bitwise "$operation" "$left" "$right"
   else
     natural_small_value "$right" || return 1
     (( result <= maximumPower )) || return 1
@@ -473,6 +479,10 @@ function proven(known: number): boolean {
 
 function accelerated(operation: number): boolean {
   (( operation == knownNatAdd || operation == knownNatSubtract || operation == knownNatMultiply || operation == knownNatPower || operation == knownNatEqual || operation == knownNatAtMost || operation == knownNatShiftLeft )) && return 0
+  if (( operation == knownNatLand || operation == knownNatLor || operation == knownNatXor )); then
+    canonical_operation "$operation" && return 0
+    return 1
+  fi
   (( operation == knownNatDivide || operation == knownNatRemainder || operation == knownNatGcd || operation == knownNatShiftRight )) || return 1
   proven "$knownRemainderBound" || return 1
   proven "$knownDivisionIdentity" || return 1

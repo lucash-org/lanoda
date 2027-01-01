@@ -11,7 +11,7 @@ declare -gi frozen=0 lineStart=0 lineLimit=0 outputStream=1 outputLength=0 worke
 declare -gi inputFile=0 inputPosition=0 inputAt=131072 inputEnd=131072 inputCount=1
 declare -gi nodeLow=0 nodeSpan=536870912 pairLow=0 pairSpan=268435456 levelLow=0 levelSpan=67108864
 declare -gi naturalLow=0 naturalSpan=67108864 limbLow=0 limbSpan=67108864
-declare -ga hostBytes literalBytes
+declare -ga hostBytes
 
 function flush_output(): boolean {
   if (( outputLength > 0 )); then

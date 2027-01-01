@@ -41,7 +41,7 @@ done
 it "names the primitive constants of each kind" do
   expect "$(accepted_names names_family)" to-be "Bool Char Eq Iff List Nat NatOrder Nonempty String "
   expect "$(accepted_names names_constructor)" to-be "BoolFalse BoolTrue EqReflexive IffIntroduction ListCons ListNil NatOrderReflexive NatOrderStep NatSuccessor NatZero NonemptyIntroduction "
-  expect "$(accepted_names names_operation)" to-be "NatAdd NatAtMost NatDivide NatEqual NatGcd NatMultiply NatPower NatPredecessor NatRemainder NatShiftLeft NatShiftRight NatSubtract "
+  expect "$(accepted_names names_operation)" to-be "NatAdd NatAtMost NatDivide NatEqual NatGcd NatLand NatLor NatMultiply NatPower NatPredecessor NatRemainder NatShiftLeft NatShiftRight NatSubtract NatXor "
   expect "$(accepted_names names_quotient)" to-be "Quot QuotInduction QuotLift QuotMake "
   expect "$(accepted_names names_theorem)" to-be "DivisionByZero DivisionIdentity DivisorStep DivisorZero FunctionTarget HalfTarget PrimitiveTarget RemainderBound Target ZetaTarget "
   expect "$(accepted_names target_statement)" to-be "FunctionTarget HalfTarget PrimitiveTarget Target ZetaTarget "

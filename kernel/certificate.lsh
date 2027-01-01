@@ -169,6 +169,190 @@ function pin_order(family: number): boolean {
   return 0
 }
 
+declare -gi spellLength=0
+declare -ga spell
+
+function literal_matches(pattern: number, natural: number): boolean {
+  local index: number = 0
+  local digit: number = 0
+  local value: number = 0
+  small_natural 0
+  (( value = result ))
+  while (( index < patLiteralLength[pattern] )); do
+    (( digit = patLiteralBytes[patLiteralStart[pattern] + index] ))
+    (( digit >= 48 && digit <= 57 )) || return 1
+    small_natural 10
+    natural_multiply "$value" "$result"
+    (( value = result ))
+    small_natural "$((digit - 48))"
+    natural_add "$value" "$result"
+    (( value = result, index += 1 ))
+  done
+  (( value == natural )) && return 0
+  return 1
+}
+
+function text_matches(pattern: number, text: number): boolean {
+  local index: number = 0
+  (( textLength[text] == patLiteralLength[pattern] )) || return 1
+  while (( index < patLiteralLength[pattern] )); do
+    (( textBytes[textStart[text] + index] == patLiteralBytes[patLiteralStart[pattern] + index] )) || return 1
+    (( index += 1 ))
+  done
+  return 0
+}
+
+function match_level(pattern: number, level: number): boolean {
+  local tag: number = "$((patLevelTag[pattern]))"
+  (( levelTag[level] == tag )) || return 1
+  if (( tag == levelZero )); then
+    return 0
+  fi
+  if (( tag == levelParameter )); then
+    (( canonParam[patLevelLeft[pattern]] == levelLeft[level] )) && return 0
+    return 1
+  fi
+  match_level "$((patLevelLeft[pattern]))" "$((levelLeft[level]))" || return 1
+  (( tag == levelSuccessor )) && return 0
+  match_level "$((patLevelRight[pattern]))" "$((levelRight[level]))" && return 0
+  return 1
+}
+
+function match_level_list(pattern: number, levels: number): boolean {
+  while (( pattern != 0 || levels != 0 )); do
+    (( pattern == 0 || levels == 0 )) && return 1
+    match_level "$((patPairFirst[pattern]))" "$((pairFirst[levels]))" || return 1
+    (( pattern = patPairSecond[pattern], levels = pairSecond[levels] ))
+  done
+  return 0
+}
+
+function match_pattern(pattern: number, term: number): boolean {
+  local tag: number = "$((patTag[pattern]))"
+  local slot: number = 0
+  if (( (nodeTag[term] & 15) != tag )); then
+    return 1
+  fi
+  if (( tag == tagConstant )); then
+    (( slot = patLeft[pattern] ))
+    if (( canonBound[slot] == 0 )); then
+      (( canonBound[slot] = nodeLeft[term] ))
+    elif (( canonBound[slot] != nodeLeft[term] )); then
+      return 1
+    fi
+    if match_level_list "$((patRight[pattern]))" "$((nodeRight[term]))"; then
+      return 0
+    fi
+    return 1
+  fi
+  if (( tag == tagVariable )); then
+    (( nodeLeft[term] == patLeft[pattern] )) && return 0
+    return 1
+  fi
+  if (( tag == tagSort )); then
+    match_level "$((patLeft[pattern]))" "$((nodeLeft[term]))" && return 0
+    return 1
+  fi
+  if (( tag == tagNatural )); then
+    literal_matches "$((patLeft[pattern]))" "$((nodeLeft[term]))" && return 0
+    return 1
+  fi
+  if (( tag == tagString )); then
+    text_matches "$((patLeft[pattern]))" "$((nodeLeft[term]))" && return 0
+    return 1
+  fi
+  if (( tag == tagProjection )); then
+    (( slot = patPairFirst[patRight[pattern]] ))
+    if (( canonBound[slot] == 0 )); then
+      (( canonBound[slot] = pairFirst[nodeRight[term]] ))
+    elif (( canonBound[slot] != pairFirst[nodeRight[term]] )); then
+      return 1
+    fi
+    (( pairSecond[nodeRight[term]] == patPairSecond[patRight[pattern]] )) || return 1
+    match_pattern "$((patLeft[pattern]))" "$((nodeLeft[term]))" && return 0
+    return 1
+  fi
+  if (( tag == tagLet )); then
+    match_pattern "$((patLeft[pattern]))" "$((nodeLeft[term]))" || return 1
+    match_pattern "$((patPairFirst[patRight[pattern]]))" "$((pairFirst[nodeRight[term]]))" || return 1
+    match_pattern "$((patPairSecond[patRight[pattern]]))" "$((pairSecond[nodeRight[term]]))" && return 0
+    return 1
+  fi
+  if ! match_pattern "$((patLeft[pattern]))" "$((nodeLeft[term]))"; then
+    return 1
+  fi
+  if match_pattern "$((patRight[pattern]))" "$((nodeRight[term]))"; then
+    return 0
+  fi
+  return 1
+}
+
+function level_list_count(levels: number): boolean {
+  (( result = 0 ))
+  while (( levels != 0 )); do
+    (( result += 1, levels = pairSecond[levels] ))
+  done
+  return 0
+}
+
+function check_canonical(slot: number): boolean {
+  local name: number = 0
+  local index: number = 0
+  local levels: number = 0
+  (( slot != 0 && canonBound[slot] != 0 )) || return 1
+  (( canonChecked[slot] == 1 )) && return 0
+  (( canonChecked[slot] == 2 )) && return 1
+  (( canonChecked[slot] = 2 ))
+  (( name = canonBound[slot] ))
+  level_list_count "$((constantLevels[name]))"
+  (( constantKind[name] == canonKind[slot] && result == canonLevels[slot] )) || return 1
+  (( index = 0 ))
+  while (( index < 32 )); do
+    (( canonParam[index] = 0, index += 1 ))
+  done
+  (( levels = constantLevels[name], index = 0 ))
+  while (( levels != 0 )); do
+    (( canonParam[index] = pairFirst[levels], levels = pairSecond[levels], index += 1 ))
+  done
+  match_pattern "$((canonType[slot]))" "$((constantType[name]))" || return 1
+  if (( canonValue[slot] != 0 )); then
+    match_pattern "$((canonValue[slot]))" "$((constantValue[name]))" || return 1
+  fi
+  (( canonChecked[slot] = 1 ))
+  return 0
+}
+
+function canonical_operation(known: number): boolean {
+  local slot: number = 0
+  local index: number = 1
+  local name: number = "$((knownName[known]))"
+  load_canonical_bitwise || return 1
+  (( canonCount > 0 && canonLandIndex != 0 && canonLorIndex != 0 && canonXorIndex != 0 )) || return 1
+  (( name != 0 && constantKind[name] == constantDefinition && constantLevels[name] == 0 )) || return 1
+  (( index = 1 ))
+  while (( index <= canonCount )); do
+    (( canonBound[index] = 0, canonChecked[index] = 0, index += 1 ))
+  done
+  if (( known == knownNatLand )); then
+    (( slot = canonLandIndex ))
+  elif (( known == knownNatLor )); then
+    (( slot = canonLorIndex ))
+  else
+    (( slot = canonXorIndex ))
+  fi
+  (( canonBound[slot] = name ))
+  (( index = 1 ))
+  while (( index <= canonCount )); do
+    if (( canonBound[index] != 0 && canonChecked[index] != 1 )); then
+      check_canonical "$index" || return 1
+      (( index = 1 ))
+    else
+      (( index += 1 ))
+    fi
+  done
+  return 0
+}
+
 function certify_shift(known: number, self: number): boolean {
   local nat: number = 0
   local zero: number = 0
