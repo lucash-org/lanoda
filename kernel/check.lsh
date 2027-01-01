@@ -496,7 +496,7 @@ function accelerated(operation: number): boolean {
 }
 
 function reduce_natural(term: number): boolean {
-  (( (nodeTag[term] & 15) == tagApply && nodeFree[term] == 0 )) || return 1
+  (( (nodeTag[term] & 15) == tagApply )) || return 1
   local function: number = "$((nodeLeft[term]))"
   local name: number = 0
   local operation: number = 0
