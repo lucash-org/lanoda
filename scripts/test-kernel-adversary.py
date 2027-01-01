@@ -395,7 +395,7 @@ def check_declarations(suite):
     case = fresh()
     case.theorem("identity", truth, proof)
     case.raw(case.lines[-1].replace("identity", "other").replace('"all":[', '"all":[1,'))
-    suite.expect("definition group with two names", case, "unsupported mutual definition")
+    suite.expect("definition group with two names", case, "repeated declaration")
     suite.expect("empty file line", valid + "\n", "")
     suite.expect("trailing text", valid + "{}\n", "unsupported record")
     suite.expect("truncated record", valid[:-9], "")

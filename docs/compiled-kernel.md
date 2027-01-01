@@ -88,6 +88,8 @@ too large for its array.
   name. A primitive family cannot be part of a mutual group.
 - A declaration can use only constants from earlier records. The kernel can
   thus check declarations in parallel with the result of a sequential check.
+  The `all` list of a definition, theorem or opaque value does not change that
+  order. A mutual block is already compiled to separate definitions.
 - With a challenge file, each challenge constant must have the same kind,
   universe parameters and type in the solution. Each challenge definition must
   have the same value. Each inductive group must have the same members. The

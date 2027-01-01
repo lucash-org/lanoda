@@ -1046,15 +1046,17 @@ function name_declaration(name: number): boolean {
 }
 
 function expect_self_group(name: number, group: number): boolean {
-  (( group != 0 )) || reject "unexpected definition group"
-  if (( flagged == 1 )); then
-    while (( group != 0 && pairFirst[group] != name )); do
-      (( group = pairSecond[group] ))
+  local rest: number = 0
+  local seen: number = "$group"
+  (( name != 0 && group != 0 )) || reject "unexpected definition group"
+  while (( seen != 0 )); do
+    (( rest = pairSecond[seen] ))
+    while (( rest != 0 )); do
+      (( pairFirst[rest] != pairFirst[seen] )) || reject "repeated name in a definition group"
+      (( rest = pairSecond[rest] ))
     done
-    (( group != 0 )) || reject "unsupported mutual definition"
-    return 0
-  fi
-  (( pairFirst[group] == name && pairSecond[group] == 0 )) || reject "unsupported mutual definition"
+    (( seen = pairSecond[seen] ))
+  done
   return 0
 }
 
