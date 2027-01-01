@@ -326,7 +326,8 @@ function canonical_operation(known: number): boolean {
   local slot: number = 0
   local index: number = 1
   local name: number = "$((knownName[known]))"
-  load_canonical_bitwise
+  load_canonical_bitwise || return 1
+  (( canonCount > 0 && canonLandIndex != 0 && canonLorIndex != 0 && canonXorIndex != 0 )) || return 1
   (( name != 0 && constantKind[name] == constantDefinition && constantLevels[name] == 0 )) || return 1
   (( index = 1 ))
   while (( index <= canonCount )); do

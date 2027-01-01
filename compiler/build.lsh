@@ -28,7 +28,7 @@ function find_kernel(cache: string, text: string): boolean {
   local folder: string = ""
   for folder in "$cache"/kernel.*; do
     [[ -s "$folder/kernel.wasm" && -f "$folder/source.txt" ]] || continue
-    if [[ "$(< "$folder/source.txt")" == "$text" ]]; then
+    if [ "$(< "$folder/source.txt")" = "$text" ]; then
       kernelProgram="$folder/kernel.wasm"
       return 0
     fi

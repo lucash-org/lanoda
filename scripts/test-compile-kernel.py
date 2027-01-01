@@ -14,7 +14,7 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-MODULES = ("rules", "arena", "natural", "check", "inductive", "primitive", "certificate", "load", "verify", "machine", "digest")
+MODULES = ("rules", "arena", "natural", "check", "inductive", "primitive", "bitwise", "certificate", "load", "verify", "machine", "digest")
 BINARY = ("+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>", "==", "!=", "<", "<=", ">", ">=", "&&", "||")
 EDGES = (0, 1, 2, 3, 7, 30, 31, 62, 63, 255, 65535, 4294967295, 1073741823, 6364136223846793005, 9223372036854775807)
 

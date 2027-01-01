@@ -40,16 +40,16 @@ comparisonRight u32 20
 comparisonVerdict u8 20
 stack u32 28 scratch
 spell u8 8 scratch
-canonKind u8 8
-canonLevels u8 8
-canonType u32 8
-canonValue u32 8
-canonBound u32 8 scratch
-canonChecked u8 8 scratch
+canonKind u8 9
+canonLevels u8 9
+canonType u32 9
+canonValue u32 9
+canonBound u32 9 scratch
+canonChecked u8 9 scratch
 canonParam u32 5 scratch
-patTag u8 13
-patLeft u32 13
-patRight u32 13
+patTag u8 14
+patLeft u32 14
+patRight u32 14
 patLevelTag u8 9
 patLevelLeft u32 9
 patLevelRight u32 9
@@ -135,7 +135,7 @@ declarationTypes i64 24 frozen
 declarationConstructors i64 24 frozen
 declarationRecursors i64 24 frozen
 hostBytes u8 30 host
-literalBytes u8 16 scratch
+literalBytes u8 18 scratch
 digestConstant i64 6 scratch
 digestSchedule i64 6 scratch
 digestState i64 3 scratch

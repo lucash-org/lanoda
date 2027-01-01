@@ -283,9 +283,10 @@ above the limit of Lean. The kernel now refuses all of these.
 - Fuel does not limit all work. Some invalid inputs can run for minutes.
 - Native `div`, `mod`, `shiftRight` and `gcd` start after their theorems in the export.
 - `land`, `lor` and `xor` reduce on literals only when the declaration, and
-  every constant reached from its type and value, matches the Prelude
-  definition, including universe parameters. A helper with another definition
-  turns native reduction off, and the kernel unfolds the declaration.
+  every constant reached from its type and value, matches the Lean 4.35
+  export of those definitions, including universe parameters. A helper with
+  another definition turns native reduction off, and the kernel unfolds the
+  declaration. A failed load of that table also turns native reduction off.
   `log2` is not a native operation. It reduces by its definition.
 - A universe-polymorphic definition named `Nat.land`, `Nat.lor` or `Nat.xor`
   is not rejected for that reason. It gets no native reduction.
