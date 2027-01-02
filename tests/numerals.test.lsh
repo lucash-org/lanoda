@@ -195,3 +195,35 @@ it "refuses a large shift before computing it" --timeout 60s do
   rm -f "$scratch"
   expect "$stderr" to-contain "natural numeral exceeds the size limit"
 done
+
+it "shifts zero by a large amount to zero" --timeout 60s do
+  local scratch: string = "$(mktemp)"
+  python3 - "$scratch" <<'PY'
+import sys
+source = "fixtures/natural-certificates.ndjson"
+lines = open(source, encoding="utf-8").read().splitlines()
+rows = [
+    '{"in":2343,"str":{"pre":0,"str":"shiftZero"}}',
+    '{"ie":13872,"natVal":"2"}',
+    '{"ie":13873,"natVal":"1048576"}',
+    '{"app":{"fn":13702,"arg":13872},"ie":13874}',
+    '{"app":{"fn":13874,"arg":13873},"ie":13875}',
+    '{"ie":13876,"natVal":"0"}',
+    '{"app":{"fn":13819,"arg":13876},"ie":13877}',
+    '{"app":{"fn":13877,"arg":13875},"ie":13878}',
+    '{"app":{"fn":1178,"arg":13878},"ie":13879}',
+    '{"app":{"fn":13879,"arg":13876},"ie":13880}',
+    '{"app":{"fn":586,"arg":629},"ie":13881}',
+    '{"app":{"fn":13881,"arg":13880},"ie":13882}',
+    '{"const":{"name":170,"us":[]},"ie":13883}',
+    '{"app":{"fn":13882,"arg":13883},"ie":13884}',
+    '{"app":{"fn":617,"arg":629},"ie":13885}',
+    '{"app":{"fn":13885,"arg":13883},"ie":13886}',
+    '{"thm":{"all":[2343],"levelParams":[],"name":2343,"type":13884,"value":13886}}',
+]
+open(sys.argv[1], "w", encoding="utf-8").write("\n".join(lines + rows) + "\n")
+PY
+  run -0 { lucash bin/lanoda-kernel.lsh --fuel 100000000 "$scratch" }
+  rm -f "$scratch"
+  expect "$output" to-contain "Verification is COMPLETE"
+done

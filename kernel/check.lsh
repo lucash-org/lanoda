@@ -586,16 +586,6 @@ function shift_exceeds_limit(value: number, shift: number): boolean {
   return 1
 }
 
-function product_exceeds_limit(left: number, right: number): boolean {
-  local bytes: number = 0
-  (( naturalSize[left] == 0 || naturalSize[right] == 0 )) && return 1
-  natural_byte_size "$left"
-  (( bytes = result ))
-  natural_byte_size "$right"
-  (( bytes + result > maximumNaturalBytes )) && return 0
-  return 1
-}
-
 function binary_natural(operation: number, left: number, right: number): boolean {
   local exponent: number = 0
   spend
@@ -613,7 +603,6 @@ function binary_natural(operation: number, left: number, right: number): boolean
   elif (( operation == knownNatSubtract )); then
     natural_subtract "$left" "$right"
   elif (( operation == knownNatMultiply )); then
-    product_exceeds_limit "$left" "$right" && reject "natural numeral exceeds the size limit"
     natural_multiply "$left" "$right"
   elif (( operation == knownNatDivide )); then
     natural_divide "$left" "$right"
@@ -624,6 +613,11 @@ function binary_natural(operation: number, left: number, right: number): boolean
   elif (( operation == knownNatLand || operation == knownNatLor || operation == knownNatXor )); then
     natural_bitwise "$operation" "$left" "$right"
   else
+    if (( operation == knownNatShiftLeft && naturalSize[left] == 0 )); then
+      small_natural 0
+      make_node "$tagNatural" "$result" 0
+      return 0
+    fi
     if (( operation == knownNatShiftLeft )); then
       shift_exceeds_limit "$left" "$right" && reject "natural numeral exceeds the size limit"
     fi
