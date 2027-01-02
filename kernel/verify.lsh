@@ -104,7 +104,7 @@ function check_group(): boolean {
 function check_declaration(): boolean {
   local name: number = "$((declName[currentDeclaration]))"
   local kind: number = "$((declarationKind[currentDeclaration]))"
-  (( fuel = fuelLimit, currentStage = 0, failureEpoch = currentDeclaration ))
+  (( fuel = fuelLimit, currentStage = 0, failureEpoch = currentDeclaration, encodeCount = 0 ))
   activate_levels "$((constantLevels[name]))"
   if (( kind == constantInductive )); then
     check_group

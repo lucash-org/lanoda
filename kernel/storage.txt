@@ -114,6 +114,8 @@ naturalSize i64 26 region natural
 naturalNext i64 26 region natural
 naturalHead i64 16 copied
 limbs i64 26 region limb
+encodeCode i64 12 scratch
+encodeTerm i64 12 scratch
 work i64 26 scratch
 dividend i64 26
 divisor i64 26

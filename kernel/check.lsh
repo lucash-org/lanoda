@@ -361,9 +361,95 @@ function string_witness(character: number): boolean {
   return 0
 }
 
+function slice_literal(start: number, length: number): boolean {
+  local index: number = 0
+  local saved: number = "$textEnd"
+  for (( index = 0; index < length; index++ )); do
+    (( textBytes[saved + index] = textBytes[start + index] ))
+  done
+  (( textEnd = saved + length ))
+  intern_text "$saved"
+  make_node "$tagBytes" "$result" 0
+  return 0
+}
+
+function character_bytes(code: number): boolean {
+  local levels: number = 0
+  local character: number = 0
+  local letter: number = 0
+  local list: number = 0
+  known_constant "$knownChar"
+  (( character = result ))
+  make_pair "$zeroLevel" 0
+  (( levels = result ))
+  small_natural "$code"
+  make_node "$tagNatural" "$result" 0
+  (( letter = result ))
+  known_constant "$knownCharOfNat"
+  make_node "$tagApply" "$result" "$letter"
+  (( letter = result ))
+  make_node "$tagConstant" "$((knownName[knownListNil]))" "$levels"
+  make_node "$tagApply" "$result" "$character"
+  (( list = result ))
+  make_node "$tagConstant" "$((knownName[knownListCons]))" "$levels"
+  make_node "$tagApply" "$result" "$character"
+  make_node "$tagApply" "$result" "$letter"
+  make_node "$tagApply" "$result" "$list"
+  (( list = result ))
+  known_constant "$knownStringOfList"
+  make_node "$tagApply" "$result" "$list"
+  make_projection "$((knownName[knownString]))" 0 "$result"
+  reduce_full "$result"
+  if (( (nodeTag[result] & 15) == tagProjection )); then
+    reduce_projection "$result" 0 || reject "text literal has other bytes"
+  fi
+  return 0
+}
+
+function check_text_encoding(literal: number): boolean {
+  local start: number = "$((textStart[nodeLeft[literal]]))"
+  local position: number = "$start"
+  local limit: number = "$((start + textLength[nodeLeft[literal]]))"
+  local width: number = 0
+  local encoded: number = 0
+  local constructor: number = 0
+  local maker: number = 0
+  literal_constructor "$knownByteArray"
+  make_node "$tagConstant" "$result" 0
+  (( maker = result ))
+  while (( position < limit )); do
+    string_character "$position"
+    (( width = result ))
+    (( encoded = 0 ))
+    for (( constructor = 0; constructor < encodeCount; constructor++ )); do
+      (( encodeCode[constructor] == width )) && (( encoded = encodeTerm[constructor] ))
+    done
+    if (( encoded == 0 )); then
+      character_bytes "$width"
+      (( encoded = result ))
+      if (( encodeCount < 4096 )); then
+        (( encodeCode[encodeCount] = width, encodeTerm[encodeCount] = encoded, encodeCount += 1 ))
+      fi
+    fi
+    (( width = 1 ))
+    while (( position + width < limit && (textBytes[position + width] & 192) == 128 )); do
+      (( width += 1 ))
+    done
+    byte_list "$position" "$width"
+    make_node "$tagApply" "$maker" "$result"
+    equal "$encoded" "$result" || reject "text literal has other bytes"
+    (( position += width ))
+  done
+  return 0
+}
+
 function string_bytes(): boolean {
   local constructor: number = 0
   local domain: number = 0
+  known_constant "$knownChar"
+  known_constant "$knownCharOfNat"
+  known_constant "$knownStringOfList"
+  known_constant "$knownByteArray"
   literal_constructor "$knownString"
   (( constructor = result ))
   (( constructorFields[constructor] >= 1 )) || reject "wrong string literal type"
@@ -385,6 +471,7 @@ function string_type(term: number): boolean {
   if (( flagged == 1 )); then
     (( (nodeTag[term] & 15) == tagString )) || reject "wrong string literal type"
     string_bytes
+    check_text_encoding "$term"
     (( result = expected ))
     return 0
   fi
