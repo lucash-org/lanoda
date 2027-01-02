@@ -1,0 +1,53 @@
+# typed: strong
+import { it, expect, run } from "gh:lucash-org/lest@^0"
+
+var scratch: string = "$(mktemp -d)"
+trap 'rm -rf "$scratch"' EXIT
+export PATH="$scratch:$PATH"
+ln -s "$PWD/bin/lanoda-kernel.lsh" "$scratch/lanoda-kernel"
+export LANODA_CACHE="$scratch/cache"
+
+function write_long_text(): boolean {
+  local text: string = ""
+  local index: number = 0
+  cp fixtures/format-textBytes.ndjson "$scratch/long.ndjson"
+  for (( index = 0; index < 4000; index++ )); do
+    text+="a"
+  done
+  {
+    printf '%s\n' '{"in":1809,"str":{"pre":0,"str":"longText"}}'
+    printf '%s\n' "{\"ie\":8330,\"strVal\":\"$text\"}"
+    printf '%s\n' '{"def":{"all":[1809],"hints":{"regular":1},"levelParams":[],"name":1809,"safety":"safe","type":7476,"value":8330}}'
+  } >> "$scratch/long.ndjson"
+  return 0
+}
+
+it "accepts the isolated string literal export" --timeout 30s do
+  run -0 { lanoda-kernel fixtures/string-literals.ndjson }
+  expect "$output" to-contain "Verification is COMPLETE"
+  run -0 { lanoda-kernel fixtures/format-textBytes.ndjson }
+  expect "$output" to-contain "Verification is COMPLETE"
+done
+
+it "checks a long string literal without expanding it while typing" --timeout 30s do
+  write_long_text
+  run -0 { lanoda-kernel --fuel 250000 "$scratch/long.ndjson" }
+  expect "$output" to-contain "Verification is COMPLETE"
+done
+
+it "rejects a wrong string literal equation" --timeout 30s do
+  cp fixtures/string-literals.ndjson "$scratch/wrong.ndjson"
+  {
+    printf '%s\n' '{"in":43,"str":{"pre":0,"str":"wrongText"}}'
+    printf '%s\n' '{"ie":128,"strVal":"b"}'
+    printf '%s\n' '{"app":{"arg":128,"fn":119},"ie":129}'
+    printf '%s\n' '{"thm":{"all":[43],"levelParams":[],"name":43,"type":129,"value":123}}'
+  } >> "$scratch/wrong.ndjson"
+  run -1 { lanoda-kernel "$scratch/wrong.ndjson" }
+  expect "$stderr" to-contain "declaration type mismatch"
+done
+
+it "rejects a forged string literal type" --timeout 30s do
+  run -1 { lanoda-kernel fixtures/forged-string-ctor.ndjson }
+  run -1 { lanoda-kernel fixtures/forged-string-empty.ndjson }
+done

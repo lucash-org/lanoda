@@ -278,8 +278,11 @@ above the limit of Lean. The kernel now refuses all of these.
 - The challenge comparison does not compare proofs, reducibility hints or the
   order of the declarations. It is a comparison of statements, and the kernel
   checks the proofs and the order in the solution.
-- A text literal with characters is an unknown value of the type `String` if the
-  export has no `Char.ofNat`. The kernel refuses to unfold it.
+- A text literal has type `String`. The kernel does not expand the literal
+  while it types the literal. It expands the literal to `String.ofList` or to
+  the byte array only when reduction needs that structure. A text literal with
+  characters is an unknown value of the type `String` if the export has no
+  `Char.ofNat`. The kernel refuses to unfold it.
 - The limits of the input window and of the worker regions are variables of the
   kernel source. The compiler does not check that they are positive.
 - The kernel reads the input two times, first for the digest and then for the

@@ -319,23 +319,35 @@ function bytes_data(literal: number): boolean {
   return 0
 }
 
+function literal_constructor(known: number): boolean {
+  known_constant "$known"
+  local family: number = "$((nodeLeft[result]))"
+  (( constantKind[family] == constantInductive )) || reject "literal requires an inductive type"
+  (( inductiveConstructorCount[family] == 1 && inductiveParameters[family] == 0 )) || reject "literal requires one constructor"
+  (( result = constructorList[inductiveConstructorStart[family]] ))
+  return 0
+}
+
+function constructor_domain(constructor: number): boolean {
+  constant_type "$constructor" 0
+  (( (nodeTag[result] & 15) == tagForall )) || reject "literal constructor has no field"
+  (( result = nodeLeft[result] ))
+  return 0
+}
+
 function bytes_type(literal: number): boolean {
-  local data: number = 0
-  local expected: number = 0
-  (( currentDeclaration > 0 )) || reject "byte array literal outside a declaration"
-  bytes_data "$literal"
-  (( data = result ))
-  known_constant "$knownByteArray"
-  (( expected = result ))
-  local family: number = "$((nodeLeft[expected]))"
-  (( constantKind[family] == constantInductive )) || reject "byte array literal requires ByteArray"
-  (( inductiveConstructorCount[family] == 1 && inductiveParameters[family] == 0 )) || reject "byte array literal requires ByteArray"
-  local constructor: number = "$((constructorList[inductiveConstructorStart[family]]))"
+  local constructor: number = 0
+  local domain: number = 0
+  (( currentDeclaration > 0 && (nodeTag[literal] & 15) == tagBytes )) || reject "byte array literal outside a declaration"
+  literal_constructor "$knownByteArray"
+  (( constructor = result ))
   (( constructorFields[constructor] == 1 )) || reject "byte array literal requires ByteArray"
-  make_node "$tagConstant" "$constructor" 0
-  make_node "$tagApply" "$result" "$data"
-  infer "$result" 1
-  (( result == expected )) || reject "wrong byte array literal type"
+  constructor_domain "$constructor"
+  (( domain = result ))
+  (( (nodeTag[domain] & 15) == tagApply )) || reject "wrong byte array literal type"
+  (( (nodeTag[nodeLeft[domain]] & 15) == tagConstant && nodeLeft[nodeLeft[domain]] == knownName[knownArray] )) || reject "wrong byte array literal type"
+  (( (nodeTag[nodeRight[domain]] & 15) == tagConstant && nodeLeft[nodeRight[domain]] == knownName[knownByte] )) || reject "wrong byte array literal type"
+  known_constant "$knownByteArray"
   return 0
 }
 
@@ -349,19 +361,17 @@ function string_witness(character: number): boolean {
   return 0
 }
 
-function check_text_bytes(literal: number, model: number): boolean {
-  local field: number = 0
-  local bytes: number = 0
-  make_projection "$((knownName[knownString]))" 0 "$model"
-  (( field = result ))
-  make_node "$tagBytes" "$((nodeLeft[literal]))" 0
-  (( bytes = result ))
-  infer "$bytes" 1
-  (( bytes = result ))
-  infer "$field" 1
-  (( result == bytes )) || reject "text literal has no bytes"
-  make_node "$tagBytes" "$((nodeLeft[literal]))" 0
-  equal "$field" "$result" || reject "text literal has other bytes"
+function string_bytes(): boolean {
+  local constructor: number = 0
+  local domain: number = 0
+  literal_constructor "$knownString"
+  (( constructor = result ))
+  (( constructorFields[constructor] >= 1 )) || reject "wrong string literal type"
+  constructor_domain "$constructor"
+  (( domain = result ))
+  (( (nodeTag[domain] & 15) == tagConstant && nodeLeft[domain] == knownName[knownByteArray] )) || reject "text literal has no bytes"
+  literal_constructor "$knownByteArray"
+  (( constructorFields[result] == 1 )) || reject "byte array literal requires ByteArray"
   return 0
 }
 
@@ -372,6 +382,12 @@ function string_type(term: number): boolean {
   (( currentDeclaration > 0 )) || reject "string literal outside a declaration"
   known_constant "$knownString"
   (( expected = result ))
+  if (( flagged == 1 )); then
+    (( (nodeTag[term] & 15) == tagString )) || reject "wrong string literal type"
+    string_bytes
+    (( result = expected ))
+    return 0
+  fi
   known_constant "$knownChar"
   (( character = result ))
   make_pair "$zeroLevel" 0
@@ -387,6 +403,8 @@ function string_type(term: number): boolean {
   (( result == levels )) || reject "wrong String.ofList type"
   if (( knownName[knownCharOfNat] == 0 )); then
     string_witness "$character"
+    infer "$result" 1
+    (( result == expected )) || reject "wrong string literal type"
   else
     known_constant "$knownNat"
     make_node "$tagForall" "$result" "$character"
@@ -394,13 +412,6 @@ function string_type(term: number): boolean {
     known_constant "$knownCharOfNat"
     constant_type "$((knownName[knownCharOfNat]))" 0
     (( result == levels )) || reject "wrong Char.ofNat type"
-    string_constructor "$term"
-  fi
-  (( levels = result ))
-  infer "$levels" 1
-  (( result == expected )) || reject "wrong string literal type"
-  if (( flagged == 1 )); then
-    check_text_bytes "$term" "$levels"
   fi
   (( result = expected ))
   return 0
