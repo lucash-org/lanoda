@@ -80,7 +80,7 @@ const maximumPower: number = 16777216
 const unfoldMask: number = 65535
 const failureMask: number = 1048575
 
-declare -gi currentDeclaration=0 currentStage=0 cacheCount=0 touchedTotal=0 propositionSort=0 failureEpoch=0 leftTerm=0 rightTerm=0
+declare -gi currentDeclaration=0 currentStage=0 cacheCount=0 touchedTotal=0 propositionSort=0 failureEpoch=0 leftTerm=0 rightTerm=0 unitLikeEpoch=1
 declare -gi canonicalLand=0 canonicalLor=0 canonicalXor=0
 declare -ga knownName nameKnown constantCompared constantJob constantKind constantStage constantType constantLevels constantValue constantHeight
 declare -ga inductiveFlags inductiveNested inductiveIndices inductiveParameters inductiveConstructorStart inductiveConstructorCount inductiveRecursive constructorList
@@ -1726,19 +1726,20 @@ function structure_eta_equal(left: number, right: number): boolean {
 
 function unit_like_core(type: number): boolean {
   local base: number = "$stackTop"
-  local next: number = "$((nodeFree[type]))"
+  local next: number = 0
   local current: number = "$type"
   local family: number = 0
   local constructor: number = 0
   local domain: number = 0
+  local fieldBase: number = 0
   reduce_full "$current"
   (( current = result ))
   while (( (nodeTag[current] & 15) == tagForall )); do
     instantiate_telescope "$((nodeLeft[current]))" "$base" "$((stackTop - base))"
     (( domain = result ))
+    (( next = nodeFree[current] > nodeFree[domain] ? nodeFree[current] : nodeFree[domain] ))
     make_node "$tagFree" "$next" "$domain"
     push "$result"
-    (( next += 1 ))
     instantiate "$((nodeRight[current]))" "$((stackTop - 1))" 1
     reduce_full "$result"
     (( current = result ))
@@ -1757,8 +1758,9 @@ function unit_like_core(type: number): boolean {
   apply_type_parameters "$constructor" "$current" "$((inductiveParameters[family]))"
   infer "$result" 0
   (( current = result ))
+  (( fieldBase = stackTop ))
   while (( (nodeTag[current] & 15) == tagForall )); do
-    instantiate_telescope "$((nodeLeft[current]))" "$base" "$((stackTop - base))"
+    instantiate_telescope "$((nodeLeft[current]))" "$fieldBase" "$((stackTop - fieldBase))"
     (( domain = result ))
     if ! is_proposition "$domain"; then
       if ! unit_like "$domain"; then
@@ -1766,9 +1768,9 @@ function unit_like_core(type: number): boolean {
         return 1
       fi
     fi
+    (( next = nodeFree[current] > nodeFree[domain] ? nodeFree[current] : nodeFree[domain] ))
     make_node "$tagFree" "$next" "$domain"
     push "$result"
-    (( next += 1 ))
     instantiate "$((nodeRight[current]))" "$((stackTop - 1))" 1
     reduce_full "$result"
     (( current = result ))
@@ -1781,15 +1783,15 @@ function unit_like(type: number): boolean {
   local slot: number = 0
   reduce_full "$type"
   (( type = result, slot = (type * 40503) & failureMask ))
-  if (( unitLikeStamp[slot] == 1 && unitLikeKey[slot] == type )); then
+  if (( unitLikeStamp[slot] == unitLikeEpoch && unitLikeKey[slot] == type )); then
     (( unitLikeAnswer[slot] == 1 )) && return 0
     return 1
   fi
   if unit_like_core "$type"; then
-    (( unitLikeStamp[slot] = 1, unitLikeKey[slot] = type, unitLikeAnswer[slot] = 1 ))
+    (( unitLikeStamp[slot] = unitLikeEpoch, unitLikeKey[slot] = type, unitLikeAnswer[slot] = 1 ))
     return 0
   fi
-  (( unitLikeStamp[slot] = 1, unitLikeKey[slot] = type, unitLikeAnswer[slot] = 0 ))
+  (( unitLikeStamp[slot] = unitLikeEpoch, unitLikeKey[slot] = type, unitLikeAnswer[slot] = 0 ))
   return 1
 }
 
@@ -1977,6 +1979,7 @@ function equal(left: number, right: number): boolean {
 
 function release_caches(): boolean {
   local term: number = 0
+  (( unitLikeEpoch += 1 ))
   (( touchedTotal += cacheCount ))
   while (( cacheCount > 0 )); do
     (( cacheCount -= 1, term = cacheTouched[cacheCount] ))
