@@ -398,6 +398,8 @@ function check_axiom(name: number): boolean {
     require_quotient "$knownQuotInduction"
     only_parameter "$((constantLevels[name]))"
     sound_type "$result"
+  elif (( declineUnknown == 1 )); then
+    return 0
   else
     reject "disallowed axiom"
   fi

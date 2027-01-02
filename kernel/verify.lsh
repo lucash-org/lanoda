@@ -1,7 +1,7 @@
 # typed: strong
 const requiredTargets: number = 5
 
-declare -gi workers=1 fuelLimit=100000000 firstDeclaration=1 lastDeclaration=0 trace=0
+declare -gi workers=1 fuelLimit=100000000 firstDeclaration=1 lastDeclaration=0 trace=0 declineUnknown=0 declinedAxioms=0
 declare -ga declarationStatus declarationNodes declarationFuel
 
 function put_name(name: number): boolean {
@@ -169,7 +169,13 @@ function account(): boolean {
     elif (( kind == constantQuotient )); then
       (( quotients += 1 ))
     else
-      permitted_axiom "$((nameKnown[declName[index]]))" || reject "disallowed axiom"
+      if ! permitted_axiom "$((nameKnown[declName[index]]))"; then
+        (( declineUnknown == 1 )) || reject "disallowed axiom"
+        (( declinedAxioms += 1 ))
+        put_name "$((declName[index]))"
+        echo ": declined axiom"
+        continue
+      fi
       (( axioms += 1 ))
       put_name "$((declName[index]))"
       echo ": permitted axiom assumption"
@@ -209,6 +215,10 @@ function main(): boolean {
   if (( failed == 1 )); then
     echo "Verification is INCOMPLETE"
     return 1
+  fi
+  if (( declinedAxioms > 0 )); then
+    echo "Verification is DECLINED"
+    stop_with 2
   fi
   echo "Verification is COMPLETE"
   return 0
