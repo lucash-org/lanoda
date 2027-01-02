@@ -33,3 +33,17 @@ it "still rejects another failure when decline is requested" --timeout 60s do
   run -1 { lanoda-kernel --decline-unknown-axioms fixtures/home-damaged.ndjson }
   expect "$stderr" to-contain "declaration type mismatch"
 done
+
+it "keeps usage errors distinct from a decline" --timeout 60s do
+  run -2 { lanoda-kernel --speed 1 fixtures/home-identity.ndjson }
+  expect "$stderr" to-contain "unknown option --speed"
+  run -3 { lanoda-kernel --decline-unknown-axioms --speed 1 fixtures/home-identity.ndjson }
+  expect "$stderr" to-contain "unknown option --speed"
+done
+
+it "keeps a runtime fault distinct from a decline" --timeout 90s do
+  run -2 { lanoda-kernel fixtures/limb-fault.ndjson }
+  expect "$stderr" to-contain "out of bounds for limbs"
+  run -3 { lanoda-kernel --decline-unknown-axioms fixtures/limb-fault.ndjson }
+  expect "$stderr" to-contain "out of bounds for limbs"
+done
