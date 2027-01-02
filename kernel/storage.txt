@@ -113,7 +113,7 @@ naturalStart i64 26 region natural
 naturalSize i64 26 region natural
 naturalNext i64 26 region natural
 naturalHead i64 16 copied
-limbs i64 26 region limb
+limbs i64 29 region limb
 encodeCode i64 12 scratch
 encodeTerm i64 12 scratch
 work i64 26 scratch

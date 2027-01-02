@@ -167,8 +167,7 @@ function natural_multiply(left: number, right: number): boolean {
     (( work[outer] = 0 ))
   done
   for (( outer = 0; outer < leftSize; outer++ )); do
-    (( carry = 0, digit = limbs[naturalStart[left] + outer], fuel -= 1 + (rightSize >> 6) ))
-    (( fuel >= 0 )) || reject "fuel exhausted"
+    (( carry = 0, digit = limbs[naturalStart[left] + outer] ))
     for (( inner = 0; inner < rightSize; inner++ )); do
       (( carry += work[outer + inner] + digit * limbs[naturalStart[right] + inner] ))
       (( work[outer + inner] = carry & limbMask, carry = carry >> limbBits ))
@@ -257,8 +256,7 @@ function divide_large(left: number, right: number): boolean {
   done
   (( dividend[length] = carry, quotientSize = length - size + 1, index = quotientSize ))
   while (( index > 0 )); do
-    (( index -= 1, fuel -= 1 ))
-    (( fuel >= 0 )) || reject "fuel exhausted"
+    (( index -= 1 ))
     divide_step "$index" "$size"
   done
   (( workSize = size, carry = 0, index = size ))

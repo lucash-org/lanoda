@@ -253,7 +253,8 @@ above the limit of Lean. The kernel now refuses all of these.
 ## Limits
 
 - The kernel refuses unsafe and partial declarations.
-- Limb tables hold 2^26 entries. A binder bound and a free-variable index are
+- Limb tables hold 2^29 entries, so eight workers each keep the limb capacity
+  that one worker had at 2^26. A binder bound and a free-variable index are
   32-bit values. Node tables stay at 2^29 entries, because a 32-bit node table
   of 2^30 entries already fills one Wasm memory.
 - The parser accepts the fields in any order. It accepts the insignificant
@@ -294,6 +295,8 @@ above the limit of Lean. The kernel now refuses all of these.
 - The cache is as trusted as the source. A person who can change the compiled
   module in the cache can change the verdict.
 - Fuel does not limit all work. Some invalid inputs can run for minutes.
+- A literal natural operation costs one fuel step. The kernel refuses a numeral
+  larger than 128 MB, the same default limit as the Lean kernel.
 - Native `div`, `mod`, `shiftRight` and `gcd` start after their theorems in the export.
 - `land`, `lor` and `xor` reduce on literals only when the declaration, and
   every constant reached from its type and value, matches the Lean 4.35
