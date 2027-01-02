@@ -1,0 +1,68 @@
+# typed: strong
+import { it, expect, run } from "gh:lucash-org/lest@^0"
+
+it "accepts unit-like, structure, and K eta" --timeout 60s do
+  for fixture in 128_unitLikePi 129_unitLikeStruct 130_unitLikeProofField 131_unitLikeNested 136_etaCtor 137_etaRecStruct 138_etaRuleK rec-k-partial-eta unit-like-eta-nested; do
+    run -0 { lucash bin/lanoda-kernel.lsh --fuel 100000000 "fixtures/eta/$fixture.ndjson" }
+    expect "$output" to-contain "Verification is COMPLETE"
+  done
+done
+
+it "rejects eta when the export does not permit it" --timeout 30s do
+  for fixture in 140_etaCtorNoEta 141_etaRecNoEta eta-ctor-alias unit-eta-cache-inductive; do
+    run -1 { lucash bin/lanoda-kernel.lsh --fuel 100000000 "fixtures/eta/$fixture.ndjson" }
+    expect "$stderr" to-contain "declaration type mismatch"
+  done
+done
+
+it "rejects an eta equality that does not hold" --timeout 30s do
+  local scratch: string = "$(mktemp)"
+  sed 's/"value":79/"value":78/' fixtures/eta/129_unitLikeStruct.ndjson > "$scratch"
+  run -1 { lucash bin/lanoda-kernel.lsh --fuel 100000000 "$scratch" }
+  rm -f "$scratch"
+  expect "$status" to-be 1
+done
+
+it "rejects a K flag on an inductive that is not K" --timeout 30s do
+  local scratch: string = "$(mktemp)"
+  sed 's/"name":15,"numIndices":0,"numNested":0,"numParams":0,"type":42/"name":15,"numIndices":0,"numNested":0,"numParams":0,"type":42/; s/"isK":false,"isRec":false,"isUnsafe":false,"levelParams":\[\],"name":15/"isK":true,"isRec":false,"isUnsafe":false,"levelParams":[],"name":15/' fixtures/eta/138_etaRuleK.ndjson > "$scratch"
+  run -1 { lucash bin/lanoda-kernel.lsh --fuel 100000000 "$scratch" }
+  rm -f "$scratch"
+  expect "$stderr" to-contain "K is not permitted"
+done
+
+it "rejects structure eta on an indexed inductive" --timeout 30s do
+  local scratch: string = "$(mktemp)"
+  sed 's/"hasEta":false,"hasLargeElim":true,"hasProjections":false,"isImpredicative":false,"isK":true,"isRec":false,"isUnsafe":false,"levelParams":\[5\],"name":14/"hasEta":true,"hasLargeElim":true,"hasProjections":false,"isImpredicative":false,"isK":true,"isRec":false,"isUnsafe":false,"levelParams":[5],"name":14/' fixtures/eta/129_unitLikeStruct.ndjson > "$scratch"
+  run -1 { lucash bin/lanoda-kernel.lsh --fuel 100000000 "$scratch" }
+  rm -f "$scratch"
+  expect "$stderr" to-contain "eta is not permitted"
+done
+
+it "does not use unit-like eta for a structure with a data field" --timeout 30s do
+  local scratch: string = "$(mktemp)"
+  python3 - "$scratch" <<'PY'
+from pathlib import Path
+import sys
+text = Path("fixtures/struct-multiField.ndjson").read_text()
+rows = [
+    '{"in":34,"str":{"pre":0,"str":"pairEta"}}',
+    '{"in":35,"str":{"pre":0,"str":"q"}}',
+    '{"app":{"fn":106,"arg":36},"ie":117}',
+    '{"app":{"fn":117,"arg":12},"ie":118}',
+    '{"app":{"fn":118,"arg":5},"ie":119}',
+    '{"forallE":{"binderInfo":"default","body":119,"name":35,"type":36},"ie":120}',
+    '{"forallE":{"binderInfo":"default","body":120,"name":33,"type":36},"ie":121}',
+    '{"const":{"name":26,"us":[1]},"ie":122}',
+    '{"app":{"fn":122,"arg":36},"ie":123}',
+    '{"app":{"fn":123,"arg":12},"ie":124}',
+    '{"lam":{"binderInfo":"default","body":124,"name":35,"type":36},"ie":125}',
+    '{"lam":{"binderInfo":"default","body":125,"name":33,"type":36},"ie":126}',
+    '{"thm":{"all":[34],"levelParams":[],"name":34,"type":121,"value":126}}',
+]
+Path(sys.argv[1]).write_text(text + "\n".join(rows) + "\n")
+PY
+  run -1 { lucash bin/lanoda-kernel.lsh --fuel 100000000 "$scratch" }
+  rm -f "$scratch"
+  expect "$stderr" to-contain "declaration type mismatch"
+done

@@ -109,6 +109,9 @@ declarationFuel i64 24 result
 unequalLeft u32 20
 unequalRight u32 20
 unequalStamp u32 20
+unitLikeKey u32 20
+unitLikeAnswer u8 20
+unitLikeStamp u32 20
 naturalStart i64 26 region natural
 naturalSize i64 26 region natural
 naturalNext i64 26 region natural
