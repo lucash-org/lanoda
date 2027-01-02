@@ -1672,11 +1672,16 @@ function structure_eta_equal(left: number, right: number): boolean {
   local base: number = "$stackTop"
   local next: number = 0
   local domain: number = 0
+  local walk: number = 0
   structure_like "$family" || return 1
   (( needed = constructorParameters[constructor] + constructorFields[constructor] ))
   argument_count "$right"
   (( given = result ))
   (( given <= needed )) || return 1
+  infer "$left" 0
+  (( type = result ))
+  infer "$right" 0
+  equal "$type" "$result" || return 1
   if (( given < needed )); then
     infer "$right" 0
     (( type = result ))
@@ -1688,7 +1693,7 @@ function structure_eta_equal(left: number, right: number): boolean {
         (( stackTop = base ))
         return 1
       fi
-      instantiate "$((nodeLeft[type]))" "$base" "$((stackTop - base))"
+      instantiate_telescope "$((nodeLeft[type]))" "$base" "$((stackTop - base))"
       (( domain = result ))
       make_node "$tagFree" "$next" "$domain"
       push "$result"
@@ -1696,13 +1701,14 @@ function structure_eta_equal(left: number, right: number): boolean {
       instantiate "$((nodeRight[type]))" "$((stackTop - 1))" 1
       (( type = result ))
     done
-    while (( stackTop > base )); do
-      (( stackTop -= 1 ))
-      make_node "$tagApply" "$left" "$((stack[stackTop]))"
+    (( walk = base ))
+    while (( walk < stackTop )); do
+      make_node "$tagApply" "$left" "$((stack[walk]))"
       (( left = result ))
-      make_node "$tagApply" "$right" "$((stack[stackTop]))"
-      (( right = result ))
+      make_node "$tagApply" "$right" "$((stack[walk]))"
+      (( right = result, walk += 1 ))
     done
+    (( stackTop = base ))
   fi
   infer "$left" 0
   (( type = result ))
@@ -1728,7 +1734,7 @@ function unit_like_core(type: number): boolean {
   reduce_full "$current"
   (( current = result ))
   while (( (nodeTag[current] & 15) == tagForall )); do
-    instantiate "$((nodeLeft[current]))" "$base" "$((stackTop - base))"
+    instantiate_telescope "$((nodeLeft[current]))" "$base" "$((stackTop - base))"
     (( domain = result ))
     make_node "$tagFree" "$next" "$domain"
     push "$result"
@@ -1752,7 +1758,7 @@ function unit_like_core(type: number): boolean {
   infer "$result" 0
   (( current = result ))
   while (( (nodeTag[current] & 15) == tagForall )); do
-    instantiate "$((nodeLeft[current]))" "$base" "$((stackTop - base))"
+    instantiate_telescope "$((nodeLeft[current]))" "$base" "$((stackTop - base))"
     (( domain = result ))
     if ! is_proposition "$domain"; then
       if ! unit_like "$domain"; then
@@ -1791,7 +1797,6 @@ function unit_equal(left: number, right: number): boolean {
   local type: number = 0
   infer "$left" 0
   unit_like "$result" || return 1
-  (( type = result ))
   infer "$left" 0
   (( type = result ))
   infer "$right" 0
@@ -1832,7 +1837,7 @@ function expand_recursor(term: number): boolean {
       (( stackTop = base ))
       return 1
     fi
-    instantiate "$((nodeLeft[type]))" "$base" "$((stackTop - base))"
+    instantiate_telescope "$((nodeLeft[type]))" "$base" "$((stackTop - base))"
     (( domain = result ))
     make_node "$tagFree" "$next" "$domain"
     push "$result"
