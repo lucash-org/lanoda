@@ -522,8 +522,83 @@ function boolean_result(truth: number): boolean {
   return 0
 }
 
+const maximumNaturalBytes: number = 134217728
+
+function natural_byte_size(natural: number): boolean {
+  local size: number = "$((naturalSize[natural]))"
+  local bits: number = 0
+  local top: number = 0
+  if (( size == 0 )); then
+    (( result = 0 ))
+    return 0
+  fi
+  (( bits = (size - 1) * 30, top = limbs[naturalStart[natural] + size - 1] ))
+  while (( top > 0 )); do
+    (( bits += 1, top = top >> 1 ))
+  done
+  (( result = (bits + 7) / 8 ))
+  return 0
+}
+
+function keep_natural_size(natural: number): boolean {
+  natural_byte_size "$natural"
+  (( result <= maximumNaturalBytes )) || reject "natural numeral exceeds the size limit"
+  return 0
+}
+
+function natural_bit_length(natural: number): boolean {
+  local size: number = "$((naturalSize[natural]))"
+  local bits: number = 0
+  local top: number = 0
+  if (( size == 0 )); then
+    (( result = 0 ))
+    return 0
+  fi
+  (( bits = (size - 1) * 30, top = limbs[naturalStart[natural] + size - 1] ))
+  while (( top > 0 )); do
+    (( bits += 1, top = top >> 1 ))
+  done
+  (( result = bits ))
+  return 0
+}
+
+function power_exceeds_limit(base: number, exponent: number): boolean {
+  local bits: number = 0
+  (( naturalSize[base] == 0 )) && return 1
+  if natural_small_value "$base"; then
+    (( result <= 1 )) && return 1
+  fi
+  (( exponent == 0 )) && return 1
+  natural_bit_length "$base"
+  (( bits = result ))
+  (( bits > 1073741824 / exponent )) && return 0
+  return 1
+}
+
+function shift_exceeds_limit(value: number, shift: number): boolean {
+  local amount: number = 0
+  (( naturalSize[value] == 0 )) && return 1
+  (( naturalSize[shift] > 1 )) && return 0
+  natural_small_value "$shift" || return 0
+  (( amount = result ))
+  natural_bit_length "$value"
+  (( result + amount > 1073741824 )) && return 0
+  return 1
+}
+
+function product_exceeds_limit(left: number, right: number): boolean {
+  local bytes: number = 0
+  (( naturalSize[left] == 0 || naturalSize[right] == 0 )) && return 1
+  natural_byte_size "$left"
+  (( bytes = result ))
+  natural_byte_size "$right"
+  (( bytes + result > maximumNaturalBytes )) && return 0
+  return 1
+}
+
 function binary_natural(operation: number, left: number, right: number): boolean {
   local exponent: number = 0
+  spend
   if (( operation == knownNatEqual )); then
     boolean_result "$((left == right))"
     return 0
@@ -538,6 +613,7 @@ function binary_natural(operation: number, left: number, right: number): boolean
   elif (( operation == knownNatSubtract )); then
     natural_subtract "$left" "$right"
   elif (( operation == knownNatMultiply )); then
+    product_exceeds_limit "$left" "$right" && reject "natural numeral exceeds the size limit"
     natural_multiply "$left" "$right"
   elif (( operation == knownNatDivide )); then
     natural_divide "$left" "$right"
@@ -548,10 +624,15 @@ function binary_natural(operation: number, left: number, right: number): boolean
   elif (( operation == knownNatLand || operation == knownNatLor || operation == knownNatXor )); then
     natural_bitwise "$operation" "$left" "$right"
   else
+    if (( operation == knownNatShiftLeft )); then
+      shift_exceeds_limit "$left" "$right" && reject "natural numeral exceeds the size limit"
+    fi
     natural_small_value "$right" || return 1
     (( result <= maximumPower )) || return 1
     if (( operation == knownNatPower )); then
-      natural_power "$left" "$result"
+      (( exponent = result ))
+      power_exceeds_limit "$left" "$exponent" && reject "natural numeral exceeds the size limit"
+      natural_power "$left" "$exponent"
     else
       (( exponent = result ))
       small_natural 2
@@ -565,7 +646,9 @@ function binary_natural(operation: number, left: number, right: number): boolean
       fi
     fi
   fi
-  make_node "$tagNatural" "$result" 0
+  (( exponent = result ))
+  keep_natural_size "$exponent"
+  make_node "$tagNatural" "$exponent" 0
   return 0
 }
 
@@ -606,8 +689,11 @@ function reduce_natural(term: number): boolean {
     natural_value "$((nodeRight[term]))" || return 1
     (( left = result ))
     small_natural 1
+    spend
     natural_add "$left" "$result"
-    make_node "$tagNatural" "$result" 0
+    (( left = result ))
+    keep_natural_size "$left"
+    make_node "$tagNatural" "$left" 0
     return 0
   fi
   (( (nodeTag[function] & 15) == tagApply )) || return 1
@@ -1201,6 +1287,9 @@ function infer(term: number, checked: number): boolean {
   elif (( tag == tagNatural )); then
     known_constant "$knownNat"
     (( constantKind[knownName[knownNat]] == constantInductive )) || reject "natural literal requires Nat"
+    (( level = result ))
+    keep_natural_size "$((nodeLeft[term]))"
+    (( result = level ))
   elif (( tag == tagString )); then
     string_type "$term"
   elif (( tag == tagBytes )); then

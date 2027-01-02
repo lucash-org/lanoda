@@ -39,7 +39,7 @@ def binder_chain(depth):
 
 
 def large_natural(limbs):
-    # One limb holds 30 bits. 2^24 limbs was the old table capacity.
+    # One limb holds 30 bits. 2^26 limbs was the old table capacity.
     value = (1 << (30 * limbs)) - 1
     prefix = (pathlib.Path(__file__).resolve().parent.parent / "fixtures" / "natural-certificates.ndjson").read_text(encoding="utf-8").splitlines()[:51]
     prefix.extend([
@@ -79,7 +79,7 @@ def main():
         if len(parts) >= 3:
             storage[parts[0]] = (parts[1], int(parts[2]))
     expected = {
-        "limbs": ("i64", 26),
+        "limbs": ("i64", 29),
         "work": ("i64", 26),
         "dividend": ("i64", 26),
         "divisor": ("i64", 26),
@@ -95,7 +95,7 @@ def main():
         if storage.get(name) != want:
             failures.append(f"{name} is {storage.get(name)}, expected {want}")
     machine = (root / "kernel" / "machine.lsh").read_text(encoding="utf-8")
-    if "limbSpan=67108864" not in machine or "naturalSpan=67108864" not in machine:
+    if "limbSpan=536870912" not in machine or "naturalSpan=67108864" not in machine:
         failures.append("worker limb spans do not match the limb tables")
     if "nodeSpan=536870912" not in machine:
         failures.append("worker node span does not match the node tables")

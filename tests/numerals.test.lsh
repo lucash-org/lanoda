@@ -85,6 +85,35 @@ it "checks large real Nat addition multiplication and power proofs" --timeout 15
   expect "$output" to-contain "6 theorem(s), 0 axiom assumption(s)"
 done
 
+it "checks a large literal multiply as one arithmetic step" --timeout 30s do
+  local scratch: string = "$(mktemp)"
+  python3 - "$scratch" <<'PY'
+import json, sys
+from pathlib import Path
+sys.set_int_max_str_digits(0)
+base = Path("fixtures/large-nat-arithmetic.ndjson").read_text()
+left = (1 << 200000) - 1
+right = (1 << 200000) - 3
+product = left * right
+rows = [
+    '{"in":150,"str":{"pre":0,"str":"bigMul"}}',
+    '{"ie":504,"natVal":"%d"}' % left,
+    '{"ie":505,"natVal":"%d"}' % right,
+    '{"ie":506,"natVal":"%d"}' % product,
+    '{"app":{"fn":402,"arg":504},"ie":507}',
+    '{"app":{"fn":507,"arg":505},"ie":508}',
+    '{"app":{"fn":348,"arg":508},"ie":509}',
+    '{"app":{"fn":509,"arg":506},"ie":510}',
+    '{"app":{"fn":367,"arg":508},"ie":511}',
+    '{"thm":{"all":[150],"levelParams":[],"name":150,"type":510,"value":511}}',
+]
+Path(sys.argv[1]).write_text(base + "\n".join(rows) + "\n")
+PY
+  run -0 { lucash bin/lanoda-kernel.lsh --fuel 20000 "$scratch" }
+  rm -f "$scratch"
+  expect "$output" to-contain "Verification is COMPLETE"
+done
+
 function reject_forged_arithmetic(identifier: number, originalValue: number): boolean {
   local scratch: string = "$(mktemp)"
   # Replace a checked definition by the earlier zero-valued Nat -> Nat -> Nat
@@ -104,4 +133,65 @@ it "rejects a forged Nat.mul of the correct type" --timeout 15s do
 done
 it "rejects a forged Nat.pow of the correct type" --timeout 15s do
   reject_forged_arithmetic 125 466
+done
+
+function write_power_tower(path: string, shift: number): boolean {
+  local base: string = "$(mktemp)"
+  cp fixtures/natural-certificates.ndjson "$base"
+  python3 - "$base" "$path" "$shift" <<'PY'
+import json, sys
+source, target, shift = sys.argv[1], sys.argv[2], int(sys.argv[3])
+lines = open(source, encoding="utf-8").read().splitlines()
+rows = [
+    '{"in":2343,"str":{"pre":0,"str":"powerTower"}}',
+    '{"ie":13872,"natVal":"2"}',
+    '{"ie":13873,"natVal":"1048576"}',
+    '{"app":{"fn":13702,"arg":13872},"ie":13874}',
+    '{"app":{"fn":13874,"arg":13873},"ie":13875}',
+    '{"ie":13876,"natVal":"2000"}',
+    '{"app":{"fn":13702,"arg":13875},"ie":13877}',
+    '{"app":{"fn":13877,"arg":13876},"ie":13878}',
+]
+if shift:
+    rows = [
+        '{"in":2343,"str":{"pre":0,"str":"shiftTower"}}',
+        '{"ie":13872,"natVal":"2"}',
+        '{"ie":13873,"natVal":"1048576"}',
+        '{"app":{"fn":13702,"arg":13872},"ie":13874}',
+        '{"app":{"fn":13874,"arg":13873},"ie":13875}',
+        '{"ie":13876,"natVal":"1"}',
+        '{"app":{"fn":13819,"arg":13876},"ie":13877}',
+        '{"app":{"fn":13877,"arg":13875},"ie":13878}',
+    ]
+rows.extend([
+    '{"ie":13879,"natVal":"0"}',
+    '{"app":{"fn":1178,"arg":13878},"ie":13880}',
+    '{"app":{"fn":13880,"arg":13879},"ie":13881}',
+    '{"app":{"fn":586,"arg":629},"ie":13882}',
+    '{"app":{"fn":13882,"arg":13881},"ie":13883}',
+    '{"app":{"fn":13883,"arg":631},"ie":13884}',
+    '{"app":{"fn":617,"arg":629},"ie":13885}',
+    '{"app":{"fn":13885,"arg":631},"ie":13886}',
+    '{"thm":{"all":[2343],"levelParams":[],"name":2343,"type":13884,"value":13886}}',
+])
+open(target, "w", encoding="utf-8").write("\n".join(lines + rows) + "\n")
+PY
+  rm -f "$base"
+  return 0
+}
+
+it "refuses a power tower before computing it" --timeout 60s do
+  local scratch: string = "$(mktemp)"
+  write_power_tower "$scratch" 0
+  run -1 { lucash bin/lanoda-kernel.lsh --fuel 100000000 "$scratch" }
+  rm -f "$scratch"
+  expect "$stderr" to-contain "natural numeral exceeds the size limit"
+done
+
+it "refuses a large shift before computing it" --timeout 60s do
+  local scratch: string = "$(mktemp)"
+  write_power_tower "$scratch" 1
+  run -1 { lucash bin/lanoda-kernel.lsh --fuel 100000000 "$scratch" }
+  rm -f "$scratch"
+  expect "$stderr" to-contain "natural numeral exceeds the size limit"
 done
