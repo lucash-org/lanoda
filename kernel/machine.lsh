@@ -75,7 +75,7 @@ function array_fault(start: number, length: number, index: number): boolean {
   put_decimal "$index"
   put_words " is out of bounds for "
   put_text_bytes "$start" "$length"
-  stop_with 2
+  stop_with "$((declineUnknown == 1 ? 3 : 2))"
   return 1
 }
 
@@ -85,7 +85,7 @@ function value_fault(start: number, length: number, value: number): boolean {
   put_decimal "$value"
   put_words " does not fit in "
   put_text_bytes "$start" "$length"
-  stop_with 2
+  stop_with "$((declineUnknown == 1 ? 3 : 2))"
   return 1
 }
 
@@ -93,21 +93,21 @@ function phase_fault(start: number, length: number): boolean {
   start_message
   put_words "a store at the wrong time to "
   put_text_bytes "$start" "$length"
-  stop_with 2
+  stop_with "$((declineUnknown == 1 ? 3 : 2))"
   return 1
 }
 
 function number_fault(): boolean {
   start_message
   put_words "division by zero or shift out of range"
-  stop_with 2
+  stop_with "$((declineUnknown == 1 ? 3 : 2))"
   return 1
 }
 
 function rule_fault(): boolean {
   start_message
   put_words "a rule exceeds 63 bits"
-  stop_with 2
+  stop_with "$((declineUnknown == 1 ? 3 : 2))"
   return 1
 }
 
@@ -280,7 +280,7 @@ function run_machine(): boolean {
   main || (( status = 1 ))
   flush_output
   if (( workerFault == 1 )); then
-    host_finish 2
+    host_finish "$((declineUnknown == 1 ? 3 : 2))"
   fi
   (( status == 0 )) || return 1
   return 0

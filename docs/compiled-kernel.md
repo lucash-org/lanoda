@@ -80,7 +80,9 @@ too large for its array.
 - `--decline-unknown-axioms` makes the kernel exit with status 2 when the only
   failure is a declared axiom outside that list. Without the flag, the kernel
   still rejects that axiom with status 1. Another failure still exits with
-  status 1.
+  status 1. Under the flag, a usage error or a runtime fault exits with status
+  3, so it is not a decline. Without the flag, those faults still exit with
+  status 2.
 - The checked axioms are `propext`, `Classical.choice`, `Quot.sound` and
   `sorryAx`. The kernel builds each axiom type and compares it exactly. The
   type of `sorryAx` is `∀ (α : Sort u), Bool → α`. All other axioms fail.

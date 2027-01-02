@@ -10,9 +10,17 @@ var first: number = 1
 var last: number = 0
 var trace: number = 0
 var decline: number = 0
+for argument in "$@"; do
+  if [[ "$argument" == --decline-unknown-axioms ]]; then
+    decline=1
+  fi
+done
 
 function misuse(message: string): boolean {
   echo "$message" >&2
+  if (( decline == 1 )); then
+    exit 3
+  fi
   exit 2
 }
 
