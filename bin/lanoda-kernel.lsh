@@ -9,6 +9,7 @@ var fuel: number = 100000000
 var first: number = 1
 var last: number = 0
 var trace: number = 0
+var decline: number = 0
 
 function misuse(message: string): boolean {
   echo "$message" >&2
@@ -39,12 +40,18 @@ function set_option(name: string, value: string): boolean {
   return 0
 }
 
-while [[ "${1:-}" == --* && $# -gt 1 ]]; do
+while [[ "${1:-}" == --* ]]; do
+  if [[ "$1" == --decline-unknown-axioms ]]; then
+    decline=1
+    shift
+    continue
+  fi
+  (( $# > 1 )) || misuse "Usage: lanoda-kernel [--workers N] [--fuel N] [--first N] [--last N] [--trace N] [--decline-unknown-axioms] FILE [CHALLENGE]"
   set_option "$1" "$2"
   shift 2
 done
 if (( $# < 1 || $# > 2 )) || [[ "$1" == --* || "${2:-}" == --* ]]; then
-  misuse "Usage: lanoda-kernel [--workers N] [--fuel N] [--first N] [--last N] [--trace N] FILE [CHALLENGE]"
+  misuse "Usage: lanoda-kernel [--workers N] [--fuel N] [--first N] [--last N] [--trace N] [--decline-unknown-axioms] FILE [CHALLENGE]"
 fi
 
 declare -a files=()
@@ -59,5 +66,5 @@ done
 
 prepare_kernel || misuse "lanoda: cannot write the compiled kernel to the cache"
 var status: number = 0
-wasm-run "$kernelProgram" "$workers" "$fuel" "$first" "$last" "$trace" "$#" "${files[@]}" || status=$?
+wasm-run "$kernelProgram" "$workers" "$fuel" "$first" "$last" "$trace" "$decline" "$#" "${files[@]}" || status=$?
 exit "$status"

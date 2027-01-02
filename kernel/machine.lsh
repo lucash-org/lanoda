@@ -274,6 +274,8 @@ function run_machine(): boolean {
   host_parameter 4
   (( trace = result ))
   host_parameter 5
+  (( declineUnknown = result ))
+  host_parameter 6
   (( inputCount = result ))
   main || (( status = 1 ))
   flush_output

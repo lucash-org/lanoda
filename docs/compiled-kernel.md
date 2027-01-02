@@ -77,6 +77,10 @@ includes exhausted fuel, a stopped worker, a partial range and a value that is
 too large for its array.
 
 - Each theorem, definition and opaque value is checked against its type.
+- `--decline-unknown-axioms` makes the kernel exit with status 2 when the only
+  failure is a declared axiom outside that list. Without the flag, the kernel
+  still rejects that axiom with status 1. Another failure still exits with
+  status 1.
 - The checked axioms are `propext`, `Classical.choice`, `Quot.sound` and
   `sorryAx`. The kernel builds each axiom type and compares it exactly. The
   type of `sorryAx` is `∀ (α : Sort u), Bool → α`. All other axioms fail.

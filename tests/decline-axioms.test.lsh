@@ -1,0 +1,35 @@
+# typed: strong
+import { it, expect, run } from "gh:lucash-org/lest@^0"
+
+var scratch: string = "$(mktemp -d)"
+trap 'rm -rf "$scratch"' EXIT
+export PATH="$scratch:$PATH"
+ln -s "$PWD/bin/lanoda-kernel.lsh" "$scratch/lanoda-kernel"
+export LANODA_CACHE="$scratch/cache"
+
+function write_unknown_axiom(): boolean {
+  cat > "$scratch/axiom.ndjson" <<'ROWS'
+{"meta":{"exporter":{"name":"lean4export","version":"3.1.0"},"format":{"version":"3.1.0"},"lean":{"githash":"","version":"4.35.0"}}}
+{"in":1,"str":{"pre":0,"str":"Extra"}}
+{"ie":0,"sort":0}
+{"axiom":{"name":1,"levelParams":[],"type":0,"isUnsafe":false}}
+ROWS
+  return 0
+}
+
+it "rejects an unknown axiom by default" --timeout 60s do
+  write_unknown_axiom
+  run -1 { lanoda-kernel "$scratch/axiom.ndjson" }
+  expect "$stderr" to-contain "disallowed axiom"
+done
+
+it "declines an unknown axiom only when asked" --timeout 60s do
+  write_unknown_axiom
+  run -2 { lanoda-kernel --decline-unknown-axioms "$scratch/axiom.ndjson" }
+  expect "$output$stderr" to-contain "DECLINED"
+done
+
+it "still rejects another failure when decline is requested" --timeout 60s do
+  run -1 { lanoda-kernel --decline-unknown-axioms fixtures/home-damaged.ndjson }
+  expect "$stderr" to-contain "declaration type mismatch"
+done
