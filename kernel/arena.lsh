@@ -36,7 +36,8 @@ declare -ga nodeTag nodeLeft nodeRight nodeBound nodeFree permanentTable tempora
 declare -ga pairFirst pairSecond pairNext pairHead
 declare -ga levelTag levelLeft levelRight levelNext levelHead levelOpen levelValue
 declare -ga comparisonLeft comparisonRight comparisonVerdict
-declare -ga naturalStart naturalSize naturalNext naturalHead limbs work dividend divisor quotient
+declare -ga naturalStart naturalSize naturalNext naturalHead limbs work dividend divisor quotient encodeCode encodeTerm
+declare -gi encodeCount=0
 declare -ga stack walkKey walkOffset walkStamp walkResult
 
 function spend(): boolean {
