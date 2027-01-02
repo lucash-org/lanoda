@@ -89,6 +89,7 @@ declare -ga recursorParameters recursorIndices recursorMotives recursorMinors re
 declare -ga ruleConstructor ruleFields ruleValue
 declare -ga inferChecked inferPlain reducedCore reducedCheap reducedFull equalParent cacheTouched
 declare -ga unfoldName unfoldLevels unfoldStamp unfoldResult failureLeft failureRight failureStamp unequalLeft unequalRight unequalStamp
+declare -ga unitLikeKey unitLikeAnswer unitLikeStamp
 declare -ga activeLevel textStart textLength textBytes
 
 function remember(term: number): boolean {
@@ -1666,10 +1667,43 @@ function structure_eta_equal(left: number, right: number): boolean {
   local family: number = "$((constructorInductive[constructor]))"
   local index: number = 0
   local type: number = 0
-  local verdict: number = 0
+  local needed: number = 0
+  local given: number = 0
+  local base: number = "$stackTop"
+  local next: number = 0
+  local domain: number = 0
   structure_like "$family" || return 1
+  (( needed = constructorParameters[constructor] + constructorFields[constructor] ))
   argument_count "$right"
-  (( result == constructorParameters[constructor] + constructorFields[constructor] )) || return 1
+  (( given = result ))
+  (( given <= needed )) || return 1
+  if (( given < needed )); then
+    infer "$right" 0
+    (( type = result ))
+    (( next = nodeFree[left] > nodeFree[right] ? nodeFree[left] : nodeFree[right] ))
+    while (( given < needed )); do
+      reduce_full "$type"
+      (( type = result ))
+      if (( (nodeTag[type] & 15) != tagForall )); then
+        (( stackTop = base ))
+        return 1
+      fi
+      instantiate "$((nodeLeft[type]))" "$base" "$((stackTop - base))"
+      (( domain = result ))
+      make_node "$tagFree" "$next" "$domain"
+      push "$result"
+      (( next += 1, given += 1 ))
+      instantiate "$((nodeRight[type]))" "$((stackTop - 1))" 1
+      (( type = result ))
+    done
+    while (( stackTop > base )); do
+      (( stackTop -= 1 ))
+      make_node "$tagApply" "$left" "$((stack[stackTop]))"
+      (( left = result ))
+      make_node "$tagApply" "$right" "$((stack[stackTop]))"
+      (( right = result ))
+    done
+  fi
   infer "$left" 0
   (( type = result ))
   infer "$right" 0
@@ -1684,18 +1718,143 @@ function structure_eta_equal(left: number, right: number): boolean {
   return 0
 }
 
+function unit_like_core(type: number): boolean {
+  local base: number = "$stackTop"
+  local next: number = "$((nodeFree[type]))"
+  local current: number = "$type"
+  local family: number = 0
+  local constructor: number = 0
+  local domain: number = 0
+  reduce_full "$current"
+  (( current = result ))
+  while (( (nodeTag[current] & 15) == tagForall )); do
+    instantiate "$((nodeLeft[current]))" "$base" "$((stackTop - base))"
+    (( domain = result ))
+    make_node "$tagFree" "$next" "$domain"
+    push "$result"
+    (( next += 1 ))
+    instantiate "$((nodeRight[current]))" "$((stackTop - 1))" 1
+    reduce_full "$result"
+    (( current = result ))
+  done
+  head_of "$current"
+  if (( (nodeTag[result] & 15) != tagConstant || constantKind[nodeLeft[result]] != constantInductive )); then
+    (( stackTop = base ))
+    return 1
+  fi
+  (( family = nodeLeft[result] ))
+  if ! structure_like "$family"; then
+    (( stackTop = base ))
+    return 1
+  fi
+  (( constructor = constructorList[inductiveConstructorStart[family]] ))
+  apply_type_parameters "$constructor" "$current" "$((inductiveParameters[family]))"
+  infer "$result" 0
+  (( current = result ))
+  while (( (nodeTag[current] & 15) == tagForall )); do
+    instantiate "$((nodeLeft[current]))" "$base" "$((stackTop - base))"
+    (( domain = result ))
+    if ! is_proposition "$domain"; then
+      if ! unit_like "$domain"; then
+        (( stackTop = base ))
+        return 1
+      fi
+    fi
+    make_node "$tagFree" "$next" "$domain"
+    push "$result"
+    (( next += 1 ))
+    instantiate "$((nodeRight[current]))" "$((stackTop - 1))" 1
+    reduce_full "$result"
+    (( current = result ))
+  done
+  (( stackTop = base ))
+  return 0
+}
+
+function unit_like(type: number): boolean {
+  local slot: number = 0
+  reduce_full "$type"
+  (( type = result, slot = (type * 40503) & failureMask ))
+  if (( unitLikeStamp[slot] == 1 && unitLikeKey[slot] == type )); then
+    (( unitLikeAnswer[slot] == 1 )) && return 0
+    return 1
+  fi
+  if unit_like_core "$type"; then
+    (( unitLikeStamp[slot] = 1, unitLikeKey[slot] = type, unitLikeAnswer[slot] = 1 ))
+    return 0
+  fi
+  (( unitLikeStamp[slot] = 1, unitLikeKey[slot] = type, unitLikeAnswer[slot] = 0 ))
+  return 1
+}
+
 function unit_equal(left: number, right: number): boolean {
   local type: number = 0
   infer "$left" 0
-  reduce_full "$result"
+  unit_like "$result" || return 1
   (( type = result ))
-  head_of "$type"
-  (( (nodeTag[result] & 15) == tagConstant )) || return 1
-  local family: number = "$((nodeLeft[result]))"
-  structure_like "$family" || return 1
-  (( constructorFields[constructorList[inductiveConstructorStart[family]]] == 0 )) || return 1
+  infer "$left" 0
+  (( type = result ))
   infer "$right" 0
   equal "$type" "$result" && return 0
+  return 1
+}
+
+function expand_recursor(term: number): boolean {
+  local base: number = "$stackTop"
+  local head: number = 0
+  local name: number = 0
+  local major: number = 0
+  local missing: number = 0
+  local type: number = 0
+  local next: number = "$((nodeFree[term]))"
+  local domain: number = 0
+  local applied: number = "$term"
+  local opened: number = 0
+  head_of "$term"
+  (( head = result ))
+  (( (nodeTag[head] & 15) == tagConstant && constantKind[nodeLeft[head]] == constantRecursor )) || return 1
+  (( name = nodeLeft[head] ))
+  (( constantJob[name] != 0 && constantJob[name] < currentDeclaration )) || return 1
+  (( major = recursorParameters[name] + recursorMotives[name] + recursorMinors[name] + recursorIndices[name] ))
+  argument_count "$term"
+  (( result <= major )) || return 1
+  (( missing = major + 1 - result ))
+  if (( recursorSingleton[name] != 1 )); then
+    family_of_recursor "$name"
+    structure_like "$result" || return 1
+  fi
+  infer "$term" 0
+  (( type = result ))
+  while (( opened < missing )); do
+    reduce_full "$type"
+    (( type = result ))
+    if (( (nodeTag[type] & 15) != tagForall )); then
+      (( stackTop = base ))
+      return 1
+    fi
+    instantiate "$((nodeLeft[type]))" "$base" "$((stackTop - base))"
+    (( domain = result ))
+    make_node "$tagFree" "$next" "$domain"
+    push "$result"
+    (( next += 1, opened += 1 ))
+    make_node "$tagApply" "$applied" "$((stack[stackTop - 1]))"
+    (( applied = result ))
+    instantiate "$((nodeRight[type]))" "$((stackTop - 1))" 1
+    (( type = result ))
+  done
+  reduce_core "$applied" 0
+  if (( result == applied )); then
+    (( stackTop = base ))
+    return 1
+  fi
+  bind_telescope "$tagLambda" "$result" "$base" "$missing"
+  (( stackTop = base ))
+  return 0
+}
+
+function recursor_eta_equal(left: number, right: number): boolean {
+  expand_recursor "$right" || return 1
+  equal "$left" "$result" && return 0
   return 1
 }
 
@@ -1784,6 +1943,8 @@ function decide_equal(left: number, right: number): boolean {
   equal_applications "$left" "$right" && return 0
   eta_equal "$left" "$right" && return 0
   eta_equal "$right" "$left" && return 0
+  recursor_eta_equal "$left" "$right" && return 0
+  recursor_eta_equal "$right" "$left" && return 0
   structure_eta_equal "$left" "$right" && return 0
   structure_eta_equal "$right" "$left" && return 0
   string_equal "$left" "$right" && return 0
